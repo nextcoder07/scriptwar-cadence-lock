@@ -7,8 +7,6 @@ A zero-dependency, pure Vanilla HTML5, CSS3, and ES6+ JavaScript application tha
 1. **What you typed** — exact case-sensitive passphrase match.
 2. **How you typed it** — inter-keystroke timing rhythm captured with `performance.now()` and compared against your enrolled profile.
 
-> **Repository:** https://github.com/nextcoder07/scriptwar-cadence-lock
-
 ---
 
 ## Table of Contents
@@ -222,12 +220,11 @@ scriptwar-cadence-lock/
 - A modern browser (Chrome, Edge, Firefox, or Safari).
 - Any local static HTTP server (Python 3, Node.js, or VS Code Live Server).
 
-### Clone & Run
+### Run Locally
+
+From the project root directory:
 
 ```bash
-git clone https://github.com/nextcoder07/scriptwar-cadence-lock.git
-cd scriptwar-cadence-lock
-
 # Option 1: Python 3
 python -m http.server 4173
 
