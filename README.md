@@ -7,8 +7,7 @@ A zero-dependency, pure Vanilla HTML5, CSS3, and ES6+ JavaScript application tha
 1. **What you typed** — exact case-sensitive passphrase match.
 2. **How you typed it** — inter-keystroke timing rhythm captured with `performance.now()` and compared against your enrolled profile.
 
-> **Repository:** https://github.com/nextcoder07/scriptwar-cadence-lock  
-> **Live Demo:** _Add your deployed URL here (GitHub Pages / Vercel / Netlify / Cloudflare Pages)_
+> **Repository:** https://github.com/nextcoder07/scriptwar-cadence-lock
 
 ---
 
@@ -23,7 +22,7 @@ A zero-dependency, pure Vanilla HTML5, CSS3, and ES6+ JavaScript application tha
 7. [Project Structure](#7-project-structure)
 8. [Installation and Execution](#8-installation-and-execution)
 9. [Testing and Validation](#9-testing-and-validation)
-10. [Screenshots and Demo](#10-screenshots-and-demo)
+10. [Screenshots](#10-screenshots)
 11. [Limitations and Security](#11-limitations-and-security)
 12. [Mandatory Organizer Questions](#12-mandatory-organizer-questions)
 13. [Final Submission Checklist](#13-final-submission-checklist)
@@ -274,7 +273,7 @@ Run these in a real browser with DevTools Console open to confirm zero runtime e
 
 ---
 
-## 10. Screenshots and Demo
+## 10. Screenshots
 
 ### Enrollment Mode (3-Step Progress)
 ![Enrollment mode with steps 1 and 2 completed and step 3 active](./assets/screenshots/enrollment.png)
@@ -287,8 +286,6 @@ Run these in a real browser with DevTools Console open to confirm zero runtime e
 
 ### Verification — Access Denied (`42.6%` vs `85%` Threshold)
 ![Verification mode showing access denied with 42.6% similarity and mismatch bars](./assets/screenshots/auth-denied.png)
-
-> **Live Demo:** _Add deployed URL after publishing on GitHub Pages / Vercel / Netlify / Cloudflare Pages._
 
 ---
 
@@ -446,5 +443,4 @@ For that **`50%`** score (assuming the passphrase matches):
 - [x] Screenshots added to `assets/screenshots/` and embedded in Section 10
 - [ ] Manual browser pass completed with **0 console errors**
 - [ ] Commits pushed to public GitHub repository
-- [ ] Live demo deployed and link added to README
 - [ ] Both URLs submitted via `SUBMIT.EXE` before deadline
