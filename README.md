@@ -1,6 +1,6 @@
 <div align="center">
 
-# CADENCE_LOCK.JS
+# CadenceLock (Lite) — Keystroke Rhythm Authenticator
 
 ### *Your password has a rhythm.*
 
@@ -29,7 +29,7 @@ A zero-dependency keystroke dynamics authenticator built with pure Vanilla HTML5
 
 <br>
 
-<img src="./assets/screenshots/auth-granted.png" alt="CADENCE_LOCK verification dashboard showing ACCESS GRANTED with 86.3% rhythm similarity against a 76% threshold" width="92%">
+<img src="./assets/screenshots/auth-granted.png" alt="CadenceLock (Lite) verification dashboard showing ACCESS GRANTED with 86.3% rhythm similarity against a 76% threshold" width="92%">
 
 <p><sub>Verification dashboard — exact passphrase match + <b>86.3%</b> rhythm similarity against a <b>76%</b> threshold.</sub></p>
 
@@ -39,7 +39,7 @@ A zero-dependency keystroke dynamics authenticator built with pure Vanilla HTML5
 
 ## Overview
 
-**CADENCE_LOCK.JS** (Lite Edition) verifies users by **two independent conditions** — never trusting rhythm alone or text alone:
+**CadenceLock (Lite)** verifies users by **two independent conditions** — never trusting rhythm alone or text alone:
 
 ```text
 ACCESS GRANTED  =  (Exact Case-Sensitive Passphrase Match)  AND  (Rhythm Similarity >= Tolerance Threshold)
