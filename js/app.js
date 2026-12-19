@@ -33,7 +33,6 @@ import {
   flashInputBlocked,
   renderAll,
   renderCadenceVisualization,
-  renderEnrollmentProgress,
   renderFeedbackBanner,
   renderHeader,
   renderHistory,
@@ -48,6 +47,32 @@ const dom = createDomRefs();
 let pendingConfirmAction = null;
 let lastFocusedElement = null;
 let hygieneTimerId = null;
+
+function clearAttemptInput() {
+  resetCurrentAttempt();
+  dom.input.value = "";
+}
+
+function refreshVerificationView() {
+  renderSettings(dom, state);
+  renderHeader(dom, state);
+  renderResultCard(dom, state);
+  renderFeedbackBanner(dom, state);
+  renderCadenceVisualization(dom, state);
+}
+
+function reportErrorBanner(code, message, { resetInput = false, focus = true } = {}) {
+  if (resetInput) clearAttemptInput();
+  setStatus("error");
+  setFeedback(code, message, "error");
+  if (resetInput) {
+    renderAll(dom, state);
+  } else {
+    renderHeader(dom, state);
+    renderFeedbackBanner(dom, state);
+  }
+  if (focus) dom.input.focus();
+}
 
 function clearHygieneSoon() {
   if (hygieneTimerId) {
@@ -176,16 +201,10 @@ function handleAttemptChange() {
 }
 
 function handleClearInput() {
-  resetCurrentAttempt();
-  dom.input.value = "";
+  clearAttemptInput();
   setHygieneFeedback("INPUT CLEARED — current text and timestamps reset.", "info");
   clearHygieneSoon();
-
-  if (state.mode === "enrollment") {
-    setStatus(state.enrollment.currentAttempt > 0 ? "enrolling" : "idle");
-  } else {
-    setStatus("idle");
-  }
+  setStatus(state.mode === "enrollment" && state.enrollment.currentAttempt > 0 ? "enrolling" : "idle");
 
   renderHeader(dom, state);
   renderInputTelemetry(dom, state);
@@ -208,35 +227,22 @@ function handleResetSequence() {
 }
 
 function handleEnrollmentSubmit() {
-  const result = processEnrollmentAttempt(
-    state.enrollment,
-    state.currentAttempt,
-    state.rhythmMode
-  );
+  const result = processEnrollmentAttempt(state.enrollment, state.currentAttempt, state.rhythmMode);
 
   if (result.status === "invalid") {
-    setStatus("error");
-    setFeedback(result.code, result.message, "error");
-    renderHeader(dom, state);
-    renderFeedbackBanner(dom, state);
-    dom.input.focus();
+    reportErrorBanner(result.code, result.message);
     return;
   }
 
   if (result.status === "mismatch") {
     resetEnrollmentSequence();
-    dom.input.value = "";
-    setStatus("error");
-    setFeedback(result.code, result.message, "error");
-    renderAll(dom, state);
-    dom.input.focus();
+    reportErrorBanner(result.code, result.message, { resetInput: true });
     return;
   }
 
   if (result.status === "progress") {
     state.enrollment = result.enrollment;
-    resetCurrentAttempt();
-    dom.input.value = "";
+    clearAttemptInput();
     setStatus("enrolling");
     setFeedback(
       "ATTEMPT COMPLETED",
@@ -254,16 +260,10 @@ function handleEnrollmentSubmit() {
     state.lastVerification = null;
 
     const saveResult = saveProfile(result.profile);
-    if (!saveResult.ok) {
-      state.storageAvailable = isStorageAvailable();
-      state.storageError = saveResult.error;
-    } else {
-      state.storageAvailable = true;
-      state.storageError = null;
-    }
+    state.storageAvailable = saveResult.ok ? true : isStorageAvailable();
+    state.storageError = saveResult.ok ? null : saveResult.error;
 
-    resetCurrentAttempt();
-    dom.input.value = "";
+    clearAttemptInput();
     state.mode = "verification";
     setStatus("enrolled");
 
@@ -276,7 +276,6 @@ function handleEnrollmentSubmit() {
       `3/3 repetitions averaged (${result.profile.profile.intervals.length} intervals). ${persistenceNote}`,
       saveResult.ok ? "success" : "warning"
     );
-
     renderAll(dom, state);
     dom.input.focus();
   }
@@ -284,14 +283,11 @@ function handleEnrollmentSubmit() {
 
 function handleVerificationSubmit() {
   if (!state.profile) {
-    setStatus("error");
-    setFeedback(
+    reportErrorBanner(
       "PROFILE UNAVAILABLE",
       "No enrolled profile found. Switch to Enrollment to record 3 repetitions first.",
-      "error"
+      { focus: false }
     );
-    renderHeader(dom, state);
-    renderFeedbackBanner(dom, state);
     return;
   }
 
@@ -308,16 +304,11 @@ function handleVerificationSubmit() {
 
   const reconstructed = keystrokes.map((entry) => entry.char).join("");
   if (reconstructed !== text || !validateKeystrokes(keystrokes)) {
-    resetCurrentAttempt();
-    dom.input.value = "";
-    setStatus("error");
-    setFeedback(
+    reportErrorBanner(
       "INVALID TIMING DATA",
       "Captured keystrokes did not align cleanly with the input text. Please retype the attempt.",
-      "error"
+      { resetInput: true }
     );
-    renderAll(dom, state);
-    dom.input.focus();
     return;
   }
 
@@ -327,38 +318,26 @@ function handleVerificationSubmit() {
   try {
     actualIntervals = getIntervals(keystrokes);
   } catch {
-    resetCurrentAttempt();
-    dom.input.value = "";
-    setStatus("error");
-    setFeedback(
+    reportErrorBanner(
       "INVALID TIMING DATA",
       "Unable to compute positive inter-key intervals. Please type your passphrase again.",
-      "error"
+      { resetInput: true }
     );
-    renderAll(dom, state);
-    dom.input.focus();
     return;
   }
 
   const passphraseCorrect = text === state.profile.passphrase;
-  const expectedIntervals = state.profile.profile.intervals;
-  const expectedNormalizedIntervals = state.profile.profile.normalizedIntervals || null;
-
   const evaluation = evaluateAttempt({
     passphrase: state.profile.passphrase,
-    expectedIntervals,
-    expectedNormalizedIntervals,
+    expectedIntervals: state.profile.profile.intervals,
+    expectedNormalizedIntervals: state.profile.profile.normalizedIntervals || null,
     actualIntervals,
     passphraseCorrect,
     tolerance: state.tolerance,
     rhythmMode: state.rhythmMode
   });
 
-  state.lastVerification = {
-    passphraseCorrect,
-    actualIntervals,
-    evaluation
-  };
+  state.lastVerification = { passphraseCorrect, actualIntervals, evaluation };
 
   addHistoryEntry({
     timestamp: new Date().toISOString(),
@@ -375,9 +354,7 @@ function handleVerificationSubmit() {
     state.storageError = null;
   }
 
-  resetCurrentAttempt();
-  dom.input.value = "";
-
+  clearAttemptInput();
   applyVerificationOutcome(evaluation);
   renderAll(dom, state);
   dom.input.focus();
@@ -524,11 +501,7 @@ function bindEvents() {
   dom.toleranceSlider.addEventListener("input", () => {
     setTolerance(dom.toleranceSlider.value);
     reevaluateLastVerification();
-    renderSettings(dom, state);
-    renderHeader(dom, state);
-    renderResultCard(dom, state);
-    renderFeedbackBanner(dom, state);
-    renderCadenceVisualization(dom, state);
+    refreshVerificationView();
   });
 
   dom.rhythmRadios.forEach((radio) => {
@@ -536,11 +509,7 @@ function bindEvents() {
       if (!radio.checked) return;
       state.rhythmMode = radio.value === "normalized" ? "normalized" : "strict";
       reevaluateLastVerification();
-      renderSettings(dom, state);
-      renderHeader(dom, state);
-      renderResultCard(dom, state);
-      renderFeedbackBanner(dom, state);
-      renderCadenceVisualization(dom, state);
+      refreshVerificationView();
     });
   });
 
@@ -559,7 +528,6 @@ function bindEvents() {
           "Record 3 consecutive repetitions of your new passphrase to replace the saved profile.",
           "info"
         );
-        renderEnrollmentProgress(dom, state);
         renderFeedbackBanner(dom, state);
       }
     });
@@ -574,16 +542,12 @@ function bindEvents() {
       onConfirm: () => {
         const res = clearStoredProfile();
         if (!res.ok) {
-          // Fix G: reconcile in-memory state with actual persistence result
           state.storageError = `Failed to delete saved profile from localStorage: ${res.error}`;
-          setStatus("error");
-          setFeedback(
+          reportErrorBanner(
             "STORAGE ERROR",
             "Could not delete the saved profile from localStorage. Your profile remains active until storage access succeeds.",
-            "error"
+            { focus: false }
           );
-          renderHeader(dom, state);
-          renderFeedbackBanner(dom, state);
           dom.btnClearProfile.focus();
           return;
         }

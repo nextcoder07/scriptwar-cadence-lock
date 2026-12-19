@@ -373,6 +373,38 @@ function buildEmptyCadence(message) {
   return box;
 }
 
+function setCadenceSummary(dom, parts) {
+  dom.cadenceSummary.hidden = false;
+  parts.forEach((text) => dom.cadenceSummary.appendChild(createEl("span", "", text)));
+}
+
+function createBarStack(bars) {
+  const stack = createEl("div", "bar-stack");
+  bars.forEach((bar) => {
+    stack.appendChild(
+      buildBarLine(bar.tag, bar.value, bar.max, bar.fillClass, bar.colorVar, bar.text)
+    );
+  });
+  return stack;
+}
+
+function createCadenceRow({ pairLabel, metaItems = [], matchLevel, bars }) {
+  const row = createEl("div", "cadence-row");
+  const top = createEl("div", "cadence-row-top");
+  top.appendChild(createEl("span", "transition-pair", pairLabel));
+
+  const meta = createEl("div", "transition-meta");
+  metaItems.forEach((text) => meta.appendChild(createEl("span", "", text)));
+  const badge = createEl("span", "row-status-badge", MATCH_LABELS[matchLevel]);
+  badge.dataset.match = matchLevel;
+  meta.appendChild(badge);
+
+  top.appendChild(meta);
+  row.appendChild(top);
+  row.appendChild(createBarStack(bars));
+  return row;
+}
+
 export function renderCadenceVisualization(dom, state) {
   dom.cadenceBars.textContent = "";
   dom.cadenceSummary.textContent = "";
@@ -382,7 +414,7 @@ export function renderCadenceVisualization(dom, state) {
   const formatPairLabel = (fromChar, toChar, idx) =>
     mask ? `#${idx + 1} → #${idx + 2}` : `${formatChar(fromChar)} → ${formatChar(toChar)}`;
 
-  // 1. Enrollment mode: show captured intervals only (no invented expected profile)
+  // 1. Enrollment mode: captured intervals only (no invented expected profile)
   if (state.mode === "enrollment") {
     const { keystrokes, intervals } = state.currentAttempt;
     if (intervals.length === 0) {
@@ -394,34 +426,24 @@ export function renderCadenceVisualization(dom, state) {
     }
 
     const maxMs = Math.max(...intervals, 100);
-    const meanMs = getMeanInterval(intervals);
-    dom.cadenceSummary.hidden = false;
-    dom.cadenceSummary.appendChild(createEl("span", "", `CAPTURED: ${intervals.length} INTERVALS`));
-    dom.cadenceSummary.appendChild(createEl("span", "", `AVG GAP: ${formatMs(meanMs)}`));
-    dom.cadenceSummary.appendChild(createEl("span", "", `SCALE MAX: ${formatMs(maxMs)}`));
+    setCadenceSummary(dom, [
+      `CAPTURED: ${intervals.length} INTERVALS`,
+      `AVG GAP: ${formatMs(getMeanInterval(intervals))}`,
+      `SCALE MAX: ${formatMs(maxMs)}`
+    ]);
     dom.cadenceLiveStatus.textContent = `${intervals.length} enrollment intervals captured.`;
 
     intervals.forEach((actualMs, idx) => {
-      const row = createEl("div", "cadence-row");
-      const top = createEl("div", "cadence-row-top");
-      top.appendChild(
-        createEl("span", "transition-pair", formatPairLabel(keystrokes[idx].char, keystrokes[idx + 1].char, idx))
+      dom.cadenceBars.appendChild(
+        createCadenceRow({
+          pairLabel: formatPairLabel(keystrokes[idx].char, keystrokes[idx + 1].char, idx),
+          metaItems: [`ACTUAL ${formatMs(actualMs)}`],
+          matchLevel: "captured",
+          bars: [
+            { tag: "ACT", value: actualMs, max: maxMs, fillClass: "bar-fill-actual", colorVar: BAR_COLORS.captured, text: formatMs(actualMs) }
+          ]
+        })
       );
-
-      const meta = createEl("div", "transition-meta");
-      meta.appendChild(createEl("span", "", `ACTUAL ${formatMs(actualMs)}`));
-      const badge = createEl("span", "row-status-badge", MATCH_LABELS.captured);
-      badge.dataset.match = "captured";
-      meta.appendChild(badge);
-      top.appendChild(meta);
-      row.appendChild(top);
-
-      const stack = createEl("div", "bar-stack");
-      stack.appendChild(
-        buildBarLine("ACT", actualMs, maxMs, "bar-fill-actual", BAR_COLORS.captured, formatMs(actualMs))
-      );
-      row.appendChild(stack);
-      dom.cadenceBars.appendChild(row);
     });
     return;
   }
@@ -436,93 +458,47 @@ export function renderCadenceVisualization(dom, state) {
 
   const expectedIntervals = state.profile.profile.intervals;
   const enrolledPhrase = state.profile.passphrase;
-  const isTyping = state.currentAttempt.keystrokes.length > 0;
-
-  // If user is currently typing a fresh attempt, show live expected vs. actual bars
-  // Otherwise, if a completed verification result exists with comparisons, show that
   const completedEval = state.lastVerification?.evaluation;
-  const showCompleted = !isTyping && completedEval && completedEval.comparisons.length > 0;
+  const showCompleted =
+    state.currentAttempt.keystrokes.length === 0 &&
+    completedEval &&
+    completedEval.comparisons.length > 0;
 
   if (showCompleted) {
-    // Fix C: always drive units & bars from the evaluation's own rhythmMode
+    // Always drive units & bars from the evaluation's own rhythmMode
     const comparisons = completedEval.comparisons;
     const isNormalized = completedEval.rhythmMode === "normalized";
     const maxScale = isNormalized
       ? Math.max(...comparisons.flatMap((c) => [c.expectedCompared, c.actualCompared]), 1)
       : Math.max(...comparisons.flatMap((c) => [c.expectedMs, c.actualMs]), 100);
+    const fmt = isNormalized ? (v) => `${v.toFixed(2)}×` : formatMs;
 
-    dom.cadenceSummary.hidden = false;
-    dom.cadenceSummary.appendChild(
-      createEl("span", "", `OVERALL: ${formatPercent(completedEval.similarity)}`)
-    );
-    dom.cadenceSummary.appendChild(
-      createEl("span", "", `THRESHOLD: ${state.tolerance}%`)
-    );
-    dom.cadenceSummary.appendChild(
-      createEl("span", "", `MODE: ${isNormalized ? "NORMALIZED RATIO" : "STRICT MS"}`)
-    );
+    setCadenceSummary(dom, [
+      `OVERALL: ${formatPercent(completedEval.similarity)}`,
+      `THRESHOLD: ${state.tolerance}%`,
+      `MODE: ${isNormalized ? "NORMALIZED RATIO" : "STRICT MS"}`
+    ]);
     dom.cadenceLiveStatus.textContent = `Comparison ready: ${comparisons.length} intervals evaluated in ${isNormalized ? "normalized" : "strict millisecond"} mode.`;
 
     comparisons.forEach((item, idx) => {
-      const row = createEl("div", "cadence-row");
-      const top = createEl("div", "cadence-row-top");
-      top.appendChild(
-        createEl("span", "transition-pair", formatPairLabel(item.fromChar, item.toChar, idx))
+      const expVal = isNormalized ? item.expectedCompared : item.expectedMs;
+      const actVal = isNormalized ? item.actualCompared : item.actualMs;
+      dom.cadenceBars.appendChild(
+        createCadenceRow({
+          pairLabel: formatPairLabel(item.fromChar, item.toChar, idx),
+          metaItems: [`Δ ${formatDelta(item.deltaMs)}`, `SCORE ${item.score.toFixed(0)}%`],
+          matchLevel: item.matchLevel,
+          bars: [
+            { tag: "EXP", value: expVal, max: maxScale, fillClass: "bar-fill-expected", colorVar: null, text: fmt(expVal) },
+            { tag: "ACT", value: actVal, max: maxScale, fillClass: "bar-fill-actual", colorVar: BAR_COLORS[item.matchLevel], text: fmt(actVal) }
+          ]
+        })
       );
-
-      const meta = createEl("div", "transition-meta");
-      meta.appendChild(createEl("span", "", `Δ ${formatDelta(item.deltaMs)}`));
-      meta.appendChild(createEl("span", "", `SCORE ${item.score.toFixed(0)}%`));
-      const badge = createEl("span", "row-status-badge", MATCH_LABELS[item.matchLevel]);
-      badge.dataset.match = item.matchLevel;
-      meta.appendChild(badge);
-      top.appendChild(meta);
-      row.appendChild(top);
-
-      const stack = createEl("div", "bar-stack");
-      if (isNormalized) {
-        stack.appendChild(
-          buildBarLine(
-            "EXP",
-            item.expectedCompared,
-            maxScale,
-            "bar-fill-expected",
-            null,
-            `${item.expectedCompared.toFixed(2)}×`
-          )
-        );
-        stack.appendChild(
-          buildBarLine(
-            "ACT",
-            item.actualCompared,
-            maxScale,
-            "bar-fill-actual",
-            BAR_COLORS[item.matchLevel],
-            `${item.actualCompared.toFixed(2)}×`
-          )
-        );
-      } else {
-        stack.appendChild(
-          buildBarLine("EXP", item.expectedMs, maxScale, "bar-fill-expected", null, formatMs(item.expectedMs))
-        );
-        stack.appendChild(
-          buildBarLine(
-            "ACT",
-            item.actualMs,
-            maxScale,
-            "bar-fill-actual",
-            BAR_COLORS[item.matchLevel],
-            formatMs(item.actualMs)
-          )
-        );
-      }
-      row.appendChild(stack);
-      dom.cadenceBars.appendChild(row);
     });
     return;
   }
 
-  // Live typing (or ready standby) view in Verification mode
+  // 3. Live typing (or standby) view in Verification mode
   const actualIntervals = state.currentAttempt.intervals;
   const maxMs = Math.max(...expectedIntervals, ...actualIntervals, 100);
   const isNormalizedMode = state.rhythmMode === "normalized";
@@ -538,99 +514,75 @@ export function renderCadenceVisualization(dom, state) {
     : null;
   const normActual = canNormalizeLive ? normalizeIntervals(actualIntervals) : null;
 
-  dom.cadenceSummary.hidden = false;
-  dom.cadenceSummary.appendChild(
-    createEl("span", "", `EXPECTED: ${expectedIntervals.length} INTERVALS`)
-  );
-  dom.cadenceSummary.appendChild(
-    createEl("span", "", `LIVE: ${actualIntervals.length} / ${expectedIntervals.length}`)
-  );
-  if (isNormalizedMode && !canNormalizeLive) {
-    dom.cadenceSummary.appendChild(
-      createEl("span", "", "PRELIMINARY (RAW MS) — NORMALIZED MATCH COMPUTED ON COMPLETION")
-    );
-  } else {
-    dom.cadenceSummary.appendChild(
-      createEl("span", "", `SCALE MAX: ${formatMs(maxMs)}`)
-    );
-  }
-
+  setCadenceSummary(dom, [
+    `EXPECTED: ${expectedIntervals.length} INTERVALS`,
+    `LIVE: ${actualIntervals.length} / ${expectedIntervals.length}`,
+    isNormalizedMode && !canNormalizeLive
+      ? "PRELIMINARY (RAW MS) — NORMALIZED MATCH COMPUTED ON COMPLETION"
+      : `SCALE MAX: ${formatMs(maxMs)}`
+  ]);
   dom.cadenceLiveStatus.textContent =
     actualIntervals.length > 0
       ? `${actualIntervals.length} of ${expectedIntervals.length} intervals captured.`
       : "";
 
   expectedIntervals.forEach((expectedMs, idx) => {
-    const hasActual = idx < actualIntervals.length;
-    const actualMs = hasActual ? actualIntervals[idx] : null;
-    const row = createEl("div", "cadence-row");
-    const top = createEl("div", "cadence-row-top");
-    top.appendChild(
-      createEl(
-        "span",
-        "transition-pair",
-        formatPairLabel(enrolledPhrase[idx], enrolledPhrase[idx + 1], idx)
-      )
-    );
+    const pairLabel = formatPairLabel(enrolledPhrase[idx], enrolledPhrase[idx + 1], idx);
+    const expectedBar = {
+      tag: "EXP",
+      value: expectedMs,
+      max: maxMs,
+      fillClass: "bar-fill-expected",
+      colorVar: null,
+      text: formatMs(expectedMs)
+    };
 
-    const meta = createEl("div", "transition-meta");
-    if (hasActual) {
-      if (isNormalizedMode && !canNormalizeLive) {
-        // Fix B: never label raw ms gaps as a normalized match while incomplete
-        meta.appendChild(createEl("span", "", `RAW ${formatMs(actualMs)}`));
-        const badge = createEl("span", "row-status-badge", MATCH_LABELS.captured);
-        badge.dataset.match = "captured";
-        meta.appendChild(badge);
-        top.appendChild(meta);
-        row.appendChild(top);
-
-        const stack = createEl("div", "bar-stack");
-        stack.appendChild(
-          buildBarLine("EXP", expectedMs, maxMs, "bar-fill-expected", null, formatMs(expectedMs))
-        );
-        stack.appendChild(
-          buildBarLine("ACT", actualMs, maxMs, "bar-fill-actual", BAR_COLORS.captured, formatMs(actualMs))
-        );
-        row.appendChild(stack);
-      } else {
-        const score = canNormalizeLive
-          ? calculateIntervalScore(normExpected[idx], normActual[idx])
-          : calculateIntervalScore(expectedMs, actualMs);
-        const level = classifyIntervalMatch(score);
-        meta.appendChild(createEl("span", "", `Δ ${formatDelta(actualMs - expectedMs)}`));
-        const badge = createEl("span", "row-status-badge", MATCH_LABELS[level]);
-        badge.dataset.match = level;
-        meta.appendChild(badge);
-        top.appendChild(meta);
-        row.appendChild(top);
-
-        const stack = createEl("div", "bar-stack");
-        stack.appendChild(
-          buildBarLine("EXP", expectedMs, maxMs, "bar-fill-expected", null, formatMs(expectedMs))
-        );
-        stack.appendChild(
-          buildBarLine("ACT", actualMs, maxMs, "bar-fill-actual", BAR_COLORS[level], formatMs(actualMs))
-        );
-        row.appendChild(stack);
-      }
-    } else {
-      const badge = createEl("span", "row-status-badge", MATCH_LABELS.pending);
-      badge.dataset.match = "pending";
-      meta.appendChild(badge);
-      top.appendChild(meta);
-      row.appendChild(top);
-
-      const stack = createEl("div", "bar-stack");
-      stack.appendChild(
-        buildBarLine("EXP", expectedMs, maxMs, "bar-fill-expected", null, formatMs(expectedMs))
+    if (idx >= actualIntervals.length) {
+      dom.cadenceBars.appendChild(
+        createCadenceRow({
+          pairLabel,
+          matchLevel: "pending",
+          bars: [
+            expectedBar,
+            { tag: "ACT", value: 0, max: maxMs, fillClass: "bar-fill-actual", colorVar: null, text: "—" }
+          ]
+        })
       );
-      stack.appendChild(
-        buildBarLine("ACT", 0, maxMs, "bar-fill-actual", null, "—")
-      );
-      row.appendChild(stack);
+      return;
     }
 
-    dom.cadenceBars.appendChild(row);
+    const actualMs = actualIntervals[idx];
+    if (isNormalizedMode && !canNormalizeLive) {
+      // Never label raw ms gaps as a normalized match while incomplete
+      dom.cadenceBars.appendChild(
+        createCadenceRow({
+          pairLabel,
+          metaItems: [`RAW ${formatMs(actualMs)}`],
+          matchLevel: "captured",
+          bars: [
+            expectedBar,
+            { tag: "ACT", value: actualMs, max: maxMs, fillClass: "bar-fill-actual", colorVar: BAR_COLORS.captured, text: formatMs(actualMs) }
+          ]
+        })
+      );
+      return;
+    }
+
+    const score = canNormalizeLive
+      ? calculateIntervalScore(normExpected[idx], normActual[idx])
+      : calculateIntervalScore(expectedMs, actualMs);
+    const matchLevel = classifyIntervalMatch(score);
+    dom.cadenceBars.appendChild(
+      createCadenceRow({
+        pairLabel,
+        metaItems: [`Δ ${formatDelta(actualMs - expectedMs)}`],
+        matchLevel,
+        bars: [
+          expectedBar,
+          { tag: "ACT", value: actualMs, max: maxMs, fillClass: "bar-fill-actual", colorVar: BAR_COLORS[matchLevel], text: formatMs(actualMs) }
+        ]
+      })
+    );
   });
 }
 

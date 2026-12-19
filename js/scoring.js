@@ -107,21 +107,19 @@ export function evaluateAttempt({
   tolerance,
   rhythmMode = "strict"
 }) {
-  if (!passphraseCorrect) {
-    const decision = authenticate({
-      passphraseCorrect: false,
-      similarity: null,
-      tolerance
-    });
+  const failedResult = (reason, correct) => ({
+    unlocked: false,
+    reason,
+    passphraseCorrect: correct,
+    similarity: null,
+    tolerance,
+    rhythmMode,
+    comparisons: []
+  });
 
-    return {
-      ...decision,
-      passphraseCorrect: false,
-      similarity: null,
-      tolerance,
-      rhythmMode,
-      comparisons: []
-    };
+  if (!passphraseCorrect) {
+    const decision = authenticate({ passphraseCorrect: false, similarity: null, tolerance });
+    return failedResult(decision.reason, false);
   }
 
   if (
@@ -129,15 +127,7 @@ export function evaluateAttempt({
     !isValidIntervalArray(actualIntervals) ||
     expectedIntervals.length !== actualIntervals.length
   ) {
-    return {
-      unlocked: false,
-      reason: "INVALID_TIMING_DATA",
-      passphraseCorrect: true,
-      similarity: null,
-      tolerance,
-      rhythmMode,
-      comparisons: []
-    };
+    return failedResult("INVALID_TIMING_DATA", true);
   }
 
   const hasPrecomputedNormalized =
@@ -146,35 +136,23 @@ export function evaluateAttempt({
 
   const expectedForScore =
     rhythmMode === "normalized"
-      ? (hasPrecomputedNormalized
-          ? expectedNormalizedIntervals
-          : normalizeIntervals(expectedIntervals))
+      ? (hasPrecomputedNormalized ? expectedNormalizedIntervals : normalizeIntervals(expectedIntervals))
       : expectedIntervals;
-
   const actualForScore =
-    rhythmMode === "normalized"
-      ? normalizeIntervals(actualIntervals)
-      : actualIntervals;
+    rhythmMode === "normalized" ? normalizeIntervals(actualIntervals) : actualIntervals;
 
-  const similarity = calculateSimilarity(expectedForScore, actualForScore);
-  const decision = authenticate({
-    passphraseCorrect: true,
-    similarity,
-    tolerance
-  });
-
+  let scoreSum = 0;
   const comparisons = expectedIntervals.map((expectedMs, index) => {
     const actualMs = actualIntervals[index];
     const expectedCompared = expectedForScore[index];
     const actualCompared = actualForScore[index];
     const score = calculateIntervalScore(expectedCompared, actualCompared);
-    const fromChar = typeof passphrase === "string" ? passphrase[index] : "";
-    const toChar = typeof passphrase === "string" ? passphrase[index + 1] : "";
+    scoreSum += score;
 
     return {
       index,
-      fromChar,
-      toChar,
+      fromChar: typeof passphrase === "string" ? passphrase[index] : "",
+      toChar: typeof passphrase === "string" ? passphrase[index + 1] : "",
       expectedMs,
       actualMs,
       deltaMs: actualMs - expectedMs,
@@ -184,6 +162,9 @@ export function evaluateAttempt({
       matchLevel: classifyIntervalMatch(score)
     };
   });
+
+  const similarity = scoreSum / comparisons.length;
+  const decision = authenticate({ passphraseCorrect: true, similarity, tolerance });
 
   return {
     ...decision,

@@ -86,12 +86,7 @@ export function getIntervals(keystrokes) {
   return intervals;
 }
 
-/**
- * Averages corresponding inter-key intervals across exactly 3 valid enrollment attempts.
- * Computes both raw millisecond averages and per-attempt normalized averages
- * so Normalized Rhythm Mode remains mathematically consistent across varying speeds.
- */
-export function calculateAverageProfile(attempts) {
+function averageAttemptProfiles(attempts, { normalize = false } = {}) {
   if (!Array.isArray(attempts) || attempts.length !== 3) {
     throw new Error("Exactly three attempts are required");
   }
@@ -105,26 +100,28 @@ export function calculateAverageProfile(attempts) {
     throw new Error("Enrollment passphrases do not match");
   }
 
-  const profiles = attempts.map((attempt) => attempt?.intervals);
   const length = basePassphrase.length - 1;
-
-  if (
-    length === 0 ||
-    profiles.some((profile) => !isValidIntervalArray(profile) || profile.length !== length)
-  ) {
-    throw new Error("Inconsistent timing profiles");
-  }
+  const profiles = attempts.map((attempt) => {
+    if (!isValidIntervalArray(attempt?.intervals) || attempt.intervals.length !== length) {
+      throw new Error("Inconsistent timing profiles");
+    }
+    return normalize ? normalizeIntervals(attempt.intervals) : attempt.intervals;
+  });
 
   return profiles[0].map((_, index) => {
-    const sum = profiles.reduce((total, profile) => total + profile[index], 0);
-    const mean = sum / 3;
-
+    const mean = profiles.reduce((total, profile) => total + profile[index], 0) / 3;
     if (!isValidInterval(mean)) {
-      throw new Error("Invalid averaged interval");
+      throw new Error(normalize ? "Invalid averaged normalized interval" : "Invalid averaged interval");
     }
-
     return mean;
   });
+}
+
+/**
+ * Averages raw millisecond inter-key intervals across 3 valid enrollment attempts.
+ */
+export function calculateAverageProfile(attempts) {
+  return averageAttemptProfiles(attempts, { normalize: false });
 }
 
 /**
@@ -132,37 +129,7 @@ export function calculateAverageProfile(attempts) {
  * the normalized ratio profiles position by position.
  */
 export function calculateNormalizedAverageProfile(attempts) {
-  if (!Array.isArray(attempts) || attempts.length !== 3) {
-    throw new Error("Exactly three attempts are required");
-  }
-
-  const basePassphrase = attempts[0]?.passphrase;
-  if (typeof basePassphrase !== "string" || basePassphrase.length < 2) {
-    throw new Error("Invalid enrollment passphrase");
-  }
-
-  if (attempts.some((attempt) => attempt?.passphrase !== basePassphrase)) {
-    throw new Error("Enrollment passphrases do not match");
-  }
-
-  const length = basePassphrase.length - 1;
-  const normalizedProfiles = attempts.map((attempt) => {
-    if (!isValidIntervalArray(attempt?.intervals) || attempt.intervals.length !== length) {
-      throw new Error("Inconsistent timing profiles");
-    }
-    return normalizeIntervals(attempt.intervals);
-  });
-
-  return normalizedProfiles[0].map((_, index) => {
-    const sum = normalizedProfiles.reduce((total, profile) => total + profile[index], 0);
-    const mean = sum / 3;
-
-    if (!isValidInterval(mean)) {
-      throw new Error("Invalid averaged normalized interval");
-    }
-
-    return mean;
-  });
+  return averageAttemptProfiles(attempts, { normalize: true });
 }
 
 /**
