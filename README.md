@@ -24,8 +24,7 @@ A zero-dependency, pure Vanilla HTML5, CSS3, and ES6+ JavaScript application tha
 9. [Testing and Validation](#9-testing-and-validation)
 10. [Screenshots](#10-screenshots)
 11. [Limitations and Security](#11-limitations-and-security)
-12. [Mandatory Organizer Questions](#12-mandatory-organizer-questions)
-13. [Final Submission Checklist](#13-final-submission-checklist)
+12. [Technical Q&A](#12-technical-qa)
 
 ---
 
@@ -210,8 +209,8 @@ scriptwar-cadence-lock/
 │   ├── scoring.js      # Deterministic similarity scoring, match labels & auth decision logic
 │   └── ui.js           # Safe DOM rendering (createElement + textContent only; no innerHTML)
 ├── assets/
-│   └── screenshots/    # Application screenshots for README documentation
-├── README.md           # Technical documentation & organizer Q&A
+│   └── screenshots/    # Application screenshots
+├── README.md           # Technical documentation & Q&A
 └── .gitignore
 ```
 
@@ -254,22 +253,23 @@ The pure ES modules, syntax, bindings, and HTTP asset serving were validated via
 - All local HTTP routes (`/`, `css/style.css`, and all 8 JS modules) returned `200 OK` with correct MIME types.
 - Deterministic unit assertions passed for interval calculation, `200 ms` vs `300 ms` = `50%`, scoring asymmetry table, `25%–100%` tolerance clamping, wrong-passphrase rejection, `5 letters → 2 Backspaces → Shift+F`, 3-step enrollment + mismatch reset, per-attempt normalized averaging, `localStorage` schema/corrupt-JSON handling, and max-5 history truncation.
 
-### Manual Browser Test Checklist
-Run these in a real browser with DevTools Console open to confirm zero runtime errors across your environment:
+### Manual Test Cases
+Key browser scenarios to exercise with DevTools Console open:
 
-- [ ] **Successful enrollment:** Type the same passphrase 3 consecutive times → profile saved, auto-switches to Verification.
-- [ ] **Enrollment mismatch:** Change capitalization on repetition 2 → enrollment sequence resets to `1/3`.
-- [ ] **One-character passphrase:** Submit `"a"` → rejected with validation error.
-- [ ] **Incorrect passphrase:** Type wrong case/text in Verification → `ACCESS DENIED` / `INVALID PASSPHRASE`.
-- [ ] **Correct passphrase, different rhythm:** Type accurately but noticeably slower/faster → `ACCESS DENIED` when below threshold.
-- [ ] **Backspace & Clear Input:** Type 5 chars, press Backspace twice, press `Shift` + letter → 4 chars / 3 intervals; Clear Input resets to 0/0.
-- [ ] **Held-down keys:** Hold a key down → `event.repeat` ignored, no extra characters added.
-- [ ] **Paste & drop prevention:** Attempt `Ctrl+V` / paste / drag text in both modes → blocked with warning.
-- [ ] **Tolerance slider (25%–100%):** Drag across thresholds after a completed verification → verdict updates live without retyping or duplicating history.
-- [ ] **Malformed `localStorage`:** Store invalid JSON under `cadence-lock-profile-v1` and reload → rejected safely with warning banner.
-- [ ] **Refresh persistence:** Reload after enrolling → opens directly in Verification with saved profile intact.
-- [ ] **Responsive layout & keyboard-only navigation:** Test desktop, tablet, and mobile widths (`390px`) with zero horizontal overflow; navigate tabs (`ArrowLeft`/`ArrowRight`/`Home`/`End`) and confirmation modal (`Tab`/`Shift+Tab`/`Escape`).
-- [ ] **Browser console:** Verify **0 console errors** on load, enrollment, verification, settings changes, and reload.
+| Scenario | Expected Result |
+| :--- | :--- |
+| Successful enrollment | Same passphrase typed 3 consecutive times saves profile and switches to Verification |
+| Enrollment mismatch | Changing capitalization on repetition 2 resets sequence to `1/3` |
+| One-character passphrase | Submitting `"a"` shows a validation error |
+| Incorrect passphrase | Wrong case/text in Verification yields `ACCESS DENIED` / `INVALID PASSPHRASE` |
+| Correct passphrase, different rhythm | Noticeably slower/faster typing below threshold yields `ACCESS DENIED` |
+| Backspace & Clear Input | 5 chars → 2 Backspaces → `Shift` + letter gives 4 chars / 3 intervals; Clear Input resets to `0/0` |
+| Held-down keys | `event.repeat` is ignored with no duplicate characters |
+| Paste & drop prevention | `Ctrl+V` / paste / drag-and-drop blocked in both modes with feedback |
+| Tolerance slider (`25%–100%`) | Verdict updates live on the last completed attempt without retyping or duplicating history |
+| Malformed `localStorage` | Invalid JSON under `cadence-lock-profile-v1` is rejected safely with a warning banner |
+| Refresh persistence | Reloading after enrollment opens directly in Verification with the saved profile intact |
+| Responsive & keyboard-only UX | No horizontal overflow down to `390px`; tabs (`ArrowLeft`/`ArrowRight`/`Home`/`End`) and modal (`Tab`/`Shift+Tab`/`Escape`) work cleanly |
 
 ---
 
@@ -299,7 +299,7 @@ Run these in a real browser with DevTools Console open to confirm zero runtime e
 
 ---
 
-## 12. Mandatory Organizer Questions
+## 12. Technical Q&A
 
 ### Question 01
 > *"If I type 5 letters, hit Backspace twice, and then hold Shift for a capital letter, how does your keydown handler keep the timestamps synced with the actual text? Show me where you handle that in your code."*
@@ -428,19 +428,3 @@ export function authenticate({ passphraseCorrect, similarity, tolerance }) {
 For that **`50%`** score (assuming the passphrase matches):
 - Slider at **`25%`–`50%`** → `50 >= tolerance` → **ACCESS GRANTED** (`unlocked: true`)
 - Slider at **`51%`–`100%`** (including default **`75%`**) → `50 < tolerance` → **ACCESS DENIED** (`reason: "RHYTHM_MISMATCH"`)
-
----
-
-## 13. Final Submission Checklist
-
-- [x] `README.md` completed as full technical documentation
-- [x] Both mandatory organizer questions answered with real code references
-- [x] Scoring formula and tolerance (`25%–100%`, default `75%`) documented accurately
-- [x] Visual classification vs. minimum individual-transition safeguard disclosed honestly
-- [x] Correction-boundary policy documented honestly
-- [x] Project structure and local execution instructions documented
-- [x] Automated Node syntax, module binding, DOM ID, and unit assertions passed
-- [x] Screenshots added to `assets/screenshots/` and embedded in Section 10
-- [ ] Manual browser pass completed with **0 console errors**
-- [ ] Commits pushed to public GitHub repository
-- [ ] Both URLs submitted via `SUBMIT.EXE` before deadline
