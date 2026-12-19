@@ -276,18 +276,17 @@ Run these in a real browser with DevTools Console open to confirm zero runtime e
 
 ## 10. Screenshots and Demo
 
-Save screenshots inside `./assets/screenshots/` and replace the placeholders below:
+### Enrollment Mode (3-Step Progress)
+![Enrollment mode with steps 1 and 2 completed and step 3 active](./assets/screenshots/enrollment.png)
 
-| Screen | File |
-| :--- | :--- |
-| Enrollment interface | `assets/screenshots/enrollment.png` |
-| 3-attempt enrollment progress | `assets/screenshots/enrollment-progress.png` |
-| Verification interface | `assets/screenshots/verification.png` |
-| Live cadence comparison | `assets/screenshots/cadence-bars.png` |
-| Successful authentication (`GRANTED`) | `assets/screenshots/auth-granted.png` |
-| Failed authentication (`DENIED`) | `assets/screenshots/auth-denied.png` |
-| Settings & tolerance slider (`25%–100%`) | `assets/screenshots/settings.png` |
-| Optional Attempt History log | `assets/screenshots/attempt-history.png` |
+### Verification — Access Granted (`86.3%` vs `76%` Threshold)
+![Verification mode showing access granted with 86.3% similarity](./assets/screenshots/auth-granted.png)
+
+### Live Cadence Comparison & Attempt History (Last 5)
+![Live cadence expected vs actual bars alongside the last 5 attempt history log](./assets/screenshots/cadence-and-history.png)
+
+### Verification — Access Denied (`42.6%` vs `85%` Threshold)
+![Verification mode showing access denied with 42.6% similarity and mismatch bars](./assets/screenshots/auth-denied.png)
 
 > **Live Demo:** _Add deployed URL after publishing on GitHub Pages / Vercel / Netlify / Cloudflare Pages._
 
@@ -444,7 +443,7 @@ For that **`50%`** score (assuming the passphrase matches):
 - [x] Correction-boundary policy documented honestly
 - [x] Project structure and local execution instructions documented
 - [x] Automated Node syntax, module binding, DOM ID, and unit assertions passed
-- [ ] Screenshots added to `assets/screenshots/` and embedded in Section 10
+- [x] Screenshots added to `assets/screenshots/` and embedded in Section 10
 - [ ] Manual browser pass completed with **0 console errors**
 - [ ] Commits pushed to public GitHub repository
 - [ ] Live demo deployed and link added to README
