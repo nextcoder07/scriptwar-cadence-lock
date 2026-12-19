@@ -1,196 +1,253 @@
+<div align="center">
+
 # CADENCE_LOCK.JS
 
-**TASK_01 — Easy (100 Points) · Biometric-Style Keystroke Dynamics Authenticator**
+### *Your password has a rhythm.*
 
-A zero-dependency, pure Vanilla HTML5, CSS3, and ES6+ JavaScript application that authenticates users using **two independent checks**:
+A zero-dependency keystroke dynamics authenticator built with pure Vanilla HTML5, CSS3, and ES6+ JavaScript.
 
-1. **What you typed** — exact case-sensitive passphrase match.
-2. **How you typed it** — inter-keystroke timing rhythm captured with `performance.now()` and compared against your enrolled profile.
+<p>
+  <kbd>TASK_01 · EASY</kbd>
+  &nbsp;
+  <kbd>100 POINTS</kbd>
+  &nbsp;
+  <kbd>VANILLA JS</kbd>
+  &nbsp;
+  <kbd>ZERO DEPENDENCIES</kbd>
+  &nbsp;
+  <kbd>PERFORMANCE.NOW()</kbd>
+</p>
+
+<br>
+
+**[Overview](#overview)** &nbsp;·&nbsp;
+**[Features](#features)** &nbsp;·&nbsp;
+**[Architecture](#architecture--workflow)** &nbsp;·&nbsp;
+**[Scoring](#timing--scoring-methodology)** &nbsp;·&nbsp;
+**[Screenshots](#screenshot-gallery)** &nbsp;·&nbsp;
+**[Technical Q&A](#technical-qa)**
+
+<br>
+
+<img src="./assets/screenshots/auth-granted.png" alt="CADENCE_LOCK verification dashboard showing ACCESS GRANTED with 86.3% rhythm similarity against a 76% threshold" width="92%">
+
+<p><sub>Verification dashboard — exact passphrase match + <b>86.3%</b> rhythm similarity against a <b>76%</b> threshold.</sub></p>
+
+</div>
 
 ---
 
-## Table of Contents
+## Overview
 
-1. [Project Overview](#1-project-overview)
-2. [Features](#2-features)
-3. [Technologies](#3-technologies)
-4. [How It Works](#4-how-it-works)
-5. [Timing and Scoring Algorithm](#5-timing-and-scoring-algorithm)
-6. [Input Hygiene and Edge Cases](#6-input-hygiene-and-edge-cases)
-7. [Project Structure](#7-project-structure)
-8. [Installation and Execution](#8-installation-and-execution)
-9. [Testing and Validation](#9-testing-and-validation)
-10. [Screenshots](#10-screenshots)
-11. [Limitations and Security](#11-limitations-and-security)
-12. [Technical Q&A](#12-technical-qa)
-
----
-
-## 1. Project Overview
-
-**CADENCE_LOCK.JS** (Lite Edition) learns a user's typing cadence for a custom passphrase and evaluates subsequent unlock attempts against that saved timing profile.
-
-Authentication succeeds **only** when both conditions hold:
+**CADENCE_LOCK.JS** (Lite Edition) verifies users by **two independent conditions** — never trusting rhythm alone or text alone:
 
 ```text
-ACCESS GRANTED = (Exact Passphrase Match) AND (Overall Rhythm Similarity >= Tolerance Threshold)
+ACCESS GRANTED  =  (Exact Case-Sensitive Passphrase Match)  AND  (Rhythm Similarity >= Tolerance Threshold)
 ```
 
-A strong rhythm score can **never** unlock an incorrect passphrase, and typing the correct passphrase with a mismatched rhythm is denied when its similarity falls below the configured threshold.
+| Condition | What It Checks | On Failure |
+| :--- | :--- | :--- |
+| **1. What you typed** | Exact case-sensitive match against the enrolled passphrase | Immediately denied (`INVALID PASSPHRASE`) regardless of rhythm score |
+| **2. How you typed it** | Inter-keystroke flight times captured via `performance.now()` | Denied (`RHYTHM_MISMATCH`) when overall similarity falls below threshold |
 
 ---
 
-## 2. Features
+## Features
 
-### Core Requirements
-- **Three-Attempt Passphrase Enrollment** — Custom case-sensitive passphrase (minimum 2 characters) recorded across 3 consecutive identical repetitions.
-- **Average Inter-Key Interval Profile** — Computes the position-by-position arithmetic mean across all 3 valid enrollment attempts.
-- **Persistent Profiles (`localStorage`)** — Saves a versioned (`v1`) profile containing intervals and metadata (never absolute `performance.now()` timestamps) and restores it across page reloads.
-- **Rhythm Verification** — Evaluates live typing attempts against the enrolled timing profile.
-- **Configurable Tolerance Slider (25%–100%)** — Default `75%`, step `1%`. Live re-evaluates the latest completed verification attempt without modifying the enrolled profile or scoring formula.
-- **Live Expected vs. Actual Cadence Visualization** — Side-by-side timing bars with transition labels, millisecond values, deltas, and a shared dynamic scale.
-- **Numeric Rhythm Similarity Percentage** — Calculated deterministically with no intermediate rounding.
-- **Match, Drift, and Mismatch Indicators** — Both color-coded and text-badged (`MATCH`, `DRIFT`, `MISMATCH`, `CAPTURED`, `PENDING`) so status is never communicated by color alone.
-- **Strict Input Hygiene** — Blocks clipboard paste, drag-and-drop insertion, held-down key repeats (`event.repeat`), composition input, and unsupported mid-string editing; keeps `Backspace` and Clear Input strictly synchronized with timestamps.
-- **Responsive & Keyboard-Accessible UI** — Neo-Brutalist design with semantic HTML5, keyboard-navigable ARIA tabs (`ArrowLeft`/`ArrowRight`/`Home`/`End`), modal focus trapping (`inert` background + restored focus), concise `.sr-only` live announcements, and passphrase mask toggle.
-
-### Optional Enhancements
-- **Attempt History Log** — Stores the last 5 verification attempts (local timestamp, similarity %, threshold %, mode, and outcome). Never logs passphrases or raw keystroke timestamps.
-- **Normalized Rhythm Mode (Experimental)** — Evaluates relative typing cadence (`gap ÷ mean`) instead of raw milliseconds.
+<table>
+  <thead>
+    <tr>
+      <th>Feature</th>
+      <th>Tier</th>
+      <th>What It Does</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>3-Attempt Enrollment</b></td>
+      <td><code>CORE</code></td>
+      <td>Records a custom passphrase (2+ chars) across 3 consecutive identical repetitions; resets cleanly on mismatch.</td>
+    </tr>
+    <tr>
+      <td><b>Averaged Timing Profile</b></td>
+      <td><code>CORE</code></td>
+      <td>Computes position-by-position arithmetic mean intervals across all 3 valid repetitions.</td>
+    </tr>
+    <tr>
+      <td><b>Local Persistence</b></td>
+      <td><code>CORE</code></td>
+      <td>Stores a schema-validated (<code>v1</code>) profile in <code>localStorage</code> with intervals only — never absolute timestamps.</td>
+    </tr>
+    <tr>
+      <td><b>Configurable Tolerance</b></td>
+      <td><code>CORE</code></td>
+      <td>Native slider from <b>25% to 100%</b> (default <b>75%</b>, step <b>1%</b>) that live re-evaluates completed attempts without altering the scoring formula.</td>
+    </tr>
+    <tr>
+      <td><b>Live Cadence Bars</b></td>
+      <td><code>CORE</code></td>
+      <td>Side-by-side expected vs. actual timing bars with deltas, shared scale, and <code>MATCH</code> / <code>DRIFT</code> / <code>MISMATCH</code> text badges.</td>
+    </tr>
+    <tr>
+      <td><b>Strict Input Hygiene</b></td>
+      <td><code>CORE</code></td>
+      <td>Blocks paste, drop, <code>event.repeat</code>, composition input, and mid-string edits; keeps <code>Backspace</code> strictly synced with timestamps.</td>
+    </tr>
+    <tr>
+      <td><b>Accessible Neo-Brutalist UI</b></td>
+      <td><code>CORE</code></td>
+      <td>Semantic HTML5, keyboard-navigable ARIA tabs (<code>ArrowLeft</code>/<code>ArrowRight</code>/<code>Home</code>/<code>End</code>), modal focus trapping with <code>inert</code> background, concise <code>.sr-only</code> announcements, and mask toggle.</td>
+    </tr>
+    <tr>
+      <td><b>Attempt History Log</b></td>
+      <td><code>OPTIONAL</code></td>
+      <td>Persists the last 5 verification attempts (time, similarity %, threshold %, mode, outcome). Passphrases and raw timestamps are never logged.</td>
+    </tr>
+    <tr>
+      <td><b>Normalized Rhythm Mode</b></td>
+      <td><code>OPTIONAL · EXP</code></td>
+      <td>Evaluates relative cadence ratios (<code>gap ÷ mean</code>) using per-attempt normalized enrollment averages instead of raw milliseconds.</td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 
-## 3. Technologies
+## Architecture & Workflow
 
-| Layer | Technology |
-| :--- | :--- |
-| Markup | HTML5 (`<header>`, `<main>`, `<section>`, `<article>`, `<form>`, `<label>`, `<output>`, `<footer>`) |
-| Styling | CSS3 (custom properties, CSS Grid, Flexbox, responsive breakpoints) |
-| Logic | Vanilla JavaScript ES6+ with native ES modules (`<script type="module">`) |
-| High-Res Timing | Browser Performance API (`performance.now()`) |
-| Events | `keydown`, `beforeinput`, `paste`, `drop`, `composition*`, `input` |
-| Persistence | Web Storage API (`localStorage`) |
-| External Libraries | **None** — zero frameworks, CSS libraries, CDNs, or external fonts |
+```mermaid
+flowchart LR
+  subgraph E["Enrollment (3 Consecutive Reps)"]
+    E1["Capture keystrokes<br/>via performance.now()"] --> E2["Derive n - 1<br/>intervals (ms)"]
+    E2 --> E3{"Matches Step 1<br/>&amp; 3/3 done?"}
+    E3 -- "Mismatch" --> E4["Reset sequence<br/>to 1/3"]
+    E3 -- "Yes (3/3)" --> E5["Average intervals<br/>&amp; validate schema v1"]
+    E5 --> E6[("localStorage<br/>cadence-lock-profile-v1")]
+  end
 
----
+  subgraph V["Verification"]
+    V1["Capture attempt<br/>(same input engine)"] --> V2{"Exact text<br/>match?"}
+    V2 -- "No" --> V5["ACCESS DENIED<br/>INVALID PASSPHRASE"]
+    V2 -- "Yes" --> V3["Score intervals<br/>(Strict or Normalized)"]
+    V3 --> V4{"Similarity &gt;=<br/>Tolerance?"}
+    V4 -- "Yes" --> V6["ACCESS GRANTED"]
+    V4 -- "No" --> V7["ACCESS DENIED<br/>RHYTHM_MISMATCH"]
+  end
 
-## 4. How It Works
-
-```text
-ENROLL (×3) → CAPTURE → AVERAGE → SAVE → VERIFY → COMPARE → AUTHENTICATE
+  E6 --> V3
 ```
 
-### Enrollment Workflow
-1. User enters a custom passphrase (at least 2 characters, case-sensitive).
-2. User types and submits it **3 consecutive times** (via `Enter` or **Record Attempt**).
-3. On each keystroke, `js/input.js` captures `{ char, time }` using `performance.now()`.
-4. `js/timing.js` calculates inter-keystroke intervals (`t[i] - t[i - 1]`).
-5. If a repetition does not exactly match step 1, the enrollment sequence resets cleanly so mismatched passphrases are never averaged together.
-6. After step `3/3`, `calculateAverageProfile()` averages each interval position across the 3 attempts (and `calculateNormalizedAverageProfile()` averages per-attempt normalized ratios for Normalized Mode), validates the schema, and saves the profile to `localStorage` under `cadence-lock-profile-v1`.
-7. The app automatically switches to **Verification** mode.
-
-### Verification Workflow
-1. User types the enrolled passphrase once in **Verification** mode.
-2. `handleVerificationSubmit()` validates text-to-keystroke alignment and computes actual inter-key intervals via `getIntervals()`.
-3. `evaluateAttempt()` compares each actual interval against its corresponding expected interval in either **Strict MS** or **Normalized** mode.
-4. `calculateIntervalScore()` and `calculateSimilarity()` compute per-transition and overall similarity percentages.
-5. `authenticate()` verifies exact passphrase match **and** `overallSimilarity >= tolerance`.
-6. Access is marked **GRANTED** or **DENIED** with an explicit reason, cadence comparison bars, and a new Attempt History entry (capped at 5).
-
 ---
 
-## 5. Timing and Scoring Algorithm
+## Timing & Scoring Methodology
 
-### Inter-Key Interval
+### Core Equations
 
-For a passphrase of length $n$, there are $n$ keystroke timestamps $[t_0, t_1, \dots, t_{n-1}]$ and **$n - 1$ inter-key intervals**, because intervals measure the gaps *between* consecutive characters:
+For a passphrase of length $n$, there are $n$ timestamps $[t_0, t_1, \dots, t_{n-1}]$ and **$n - 1$ inter-key intervals** (the gaps *between* consecutive characters):
 
 $$I_i = t_{i+1} - t_i$$
 
-All intervals must be strictly positive, finite numbers (`delta > 0`). A 1-character passphrase produces `0` intervals and is rejected.
+All intervals must be strictly positive, finite numbers (`delta > 0`). Single-character passphrases produce `0` intervals and are rejected.
 
-### Enrollment Averaging
-
-Across the 3 valid enrollment attempts:
+**Enrollment profile average (3 valid attempts):**
 
 $$\text{Expected}_i = \frac{\text{Attempt1}_i + \text{Attempt2}_i + \text{Attempt3}_i}{3}$$
 
-### Individual Transition Similarity
-
-For each expected interval $E_i$ and actual interval $A_i$:
+**Individual transition similarity:**
 
 $$S_i = \max\left(0,\; 1 - \frac{|A_i - E_i|}{E_i}\right) \times 100$$
 
-### Overall Similarity
-
-The overall **Rhythm Similarity** is the arithmetic mean of all individual transition scores (unrounded during calculation; rounded to 1 decimal place only for display):
+**Overall rhythm similarity** (unrounded during computation; rounded to 1 decimal place for display only):
 
 $$S_{\text{overall}} = \frac{\sum_{i=1}^{n} S_i}{n}$$
 
-#### Formula Asymmetry Example ($E_i = 200\text{ ms}$)
+### Formula Asymmetry ($E_i = 200\text{ ms}$)
 
-| Actual ($A_i$) | Relative Error ($\lvert A_i - E_i \rvert / E_i$) | Individual Score ($S_i$) |
+| Actual ($A_i$) | Relative Error ($\lvert A_i - E_i \rvert / E_i$) | Score ($S_i$) |
 | :---: | :---: | :---: |
-| `100 ms` | `0.5` | `50%` |
-| `200 ms` | `0.0` | `100%` |
-| `300 ms` | `0.5` | `50%` |
-| `400 ms` | `1.0` | `0%` |
-| `600 ms` | `2.0` | `0%` (clamped) |
-
-Because errors are normalized by $E_i$ and clamped at `0%`, pauses longer than $2E_i$ saturate at `0%`.
+| `100 ms` | `0.5` | **`50%`** |
+| `200 ms` | `0.0` | **`100%`** |
+| `300 ms` | `0.5` | **`50%`** |
+| `400 ms` | `1.0` | **`0%`** |
+| `600 ms` | `2.0` | **`0%`** *(clamped)* |
 
 ### Tolerance Slider Behavior
-- Range: **25% to 100%** (default **75%**, step **1%**).
+- Native range input: **25%–100%** (default **75%**, step **1%**).
 - Changes **only** the acceptance threshold in `authenticate()`.
-- Does **not** alter `calculateIntervalScore()`, `calculateSimilarity()`, or the saved profile.
-- Moving the slider immediately re-evaluates the latest completed verification attempt without requiring retyping or logging duplicate history entries.
+- Never changes `calculateIntervalScore()`, `calculateSimilarity()`, or the saved profile.
+- Immediately re-evaluates the latest completed verification attempt without retyping or logging duplicate history entries.
 
-### Visual Transition Classification vs. Minimum Individual-Score Safeguard
-- **Implemented for visual feedback:** `classifyIntervalMatch(score)` in `js/scoring.js` labels each interval row:
-  - `MATCH`: score $\ge 80\%$
-  - `DRIFT`: $55\% \le$ score $< 80\%$
-  - `MISMATCH`: score $< 55\%$
-- **Not enforced as a hard rejection gate:** This implementation does **not** enforce a separate minimum individual-transition rejection threshold during authentication. Unlocking is determined solely by:
+<details>
+<summary><b>Visual Classification vs. Hard Rejection Gate</b></summary>
+
+<br>
+
+- **Visual feedback (implemented):** `classifyIntervalMatch(score)` in `js/scoring.js` labels each bar row:
+  - `MATCH` — score $\ge 80\%$
+  - `DRIFT` — $55\% \le$ score $< 80\%$
+  - `MISMATCH` — score $< 55\%$
+- **Minimum individual-transition rejection gate (not enforced):** Authentication does **not** reject an attempt based on a single low transition score. The unlock decision checks strictly:
   1. `passphraseCorrect === true`
   2. `overallSimilarity >= tolerance`
 
-### Normalized Rhythm Mode (Optional, Experimental)
-When Normalized Mode is used, **each enrollment attempt is normalized independently** by dividing every interval by that attempt's arithmetic mean (`normalizeIntervals()`), and the 3 normalized profiles are averaged position-by-position (`calculateNormalizedAverageProfile()`):
+</details>
+
+<details>
+<summary><b>Normalized Rhythm Mode — Per-Attempt Averaging (Optional, Experimental)</b></summary>
+
+<br>
+
+When **Normalized Rhythm Mode** is used, each of the 3 enrollment attempts is normalized **independently** before averaging position-by-position (`calculateNormalizedAverageProfile()` in `js/timing.js`):
 
 ```text
-Example: [100, 200, 300] -> mean = 200 -> [0.5, 1.0, 1.5]
+Example: [100, 200, 300]  →  mean = 200  →  [0.5, 1.0, 1.5]
+Enrolled normalized[i] = (normAttempt1[i] + normAttempt2[i] + normAttempt3[i]) / 3
 ```
 
-Verification attempts are normalized independently and scored with the exact same `calculateIntervalScore()` formula. While typing is incomplete in Normalized Mode, live bars are explicitly labeled **PRELIMINARY (RAW MS)** and badged `CAPTURED` so raw millisecond comparisons are never misrepresented as normalized matches. Completed charts always use `evaluation.rhythmMode`.
+Verification attempts are normalized independently and scored with the same `calculateIntervalScore()` function. While typing is incomplete in Normalized Mode, live bars are explicitly labeled **PRELIMINARY (RAW MS)** with `CAPTURED` badges so raw millisecond deltas are never misrepresented as normalized matches. Completed comparison charts always follow `evaluation.rhythmMode`.
+
+</details>
 
 ---
 
-## 6. Input Hygiene and Edge Cases
+## Input Hygiene & Edge Cases
 
 | Situation | Actual Behavior |
 | :--- | :--- |
-| Repeated `keydown` | `event.repeat` is intercepted with `preventDefault()`, ignored, and surfaced with an inline warning. |
-| `Backspace` | Removes the last `{ char, time }` entry via `pop()`, rebuilds `text` and `intervals`, and updates the controlled input. Full selection + `Backspace` clears the entire attempt. |
-| Clear Input | Resets `currentAttempt` (`text: ""`, `keystrokes: []`, `intervals: []`) without touching any enrolled profile. |
-| Paste (`Ctrl+V` / `Cmd+V` / context menu) | Blocked in both modes via `paste`, `beforeinput` (`insertFromPaste`), and `keydown` shortcut interception, with visual feedback. |
-| Drop | Blocked via `drop` and `beforeinput` (`insertFromDrop`). |
-| Modifier / non-character keys | `Shift`, `Control`, `Alt`, `Meta`, `CapsLock`, `Escape`, `ArrowRight`, `End`, and function keys are not recorded as characters. `Tab` stays allowed for accessibility navigation. |
-| `Shift + letter` | `Shift` alone creates no record; the resulting uppercase `event.key` is recorded as one `{ char, time }` entry. |
-| Mid-string / replacement editing | `Delete`, `ArrowLeft`, `ArrowUp`, `ArrowDown`, `Home`, and composition events are blocked. Typing with selected text appends at the end and displays `"REPLACEMENT DISABLED — use Clear Input (or Backspace) to start over; character appended at end."` |
-| Incorrect passphrase | Authentication is immediately denied (`INCORRECT_PASSPHRASE`), regardless of timing similarity. |
-| Invalid timing data | Non-finite or non-positive intervals (`delta <= 0`) and mismatched array lengths are rejected (`INVALID_TIMING_DATA`). |
-| Unexpected native edits / autofill | `handleNativeInput()` compares `inputElement.value` with `attempt.text`; any mismatch resets the attempt cleanly. |
-| Storage failures | Corrupted JSON or invalid schema profiles are ignored with a warning banner. Failed history saves warn non-blockingly. Failed profile deletions keep `state.profile` intact in memory rather than pretending deletion succeeded. |
+| Repeated `keydown` | `event.repeat` is cancelled with `preventDefault()`, ignored, and reported inline. |
+| `Backspace` | Pops the final `{ char, time }` entry via `removeLastCharacterRecord()` and recomputes `text` and `intervals`. Full selection + `Backspace` clears the attempt. |
+| Clear Input | Resets `currentAttempt` (`text: ""`, `keystrokes: []`, `intervals: []`) without touching the saved profile. |
+| Paste (`Ctrl+V` / `Cmd+V` / menu) | Blocked in both modes via `paste`, `beforeinput` (`insertFromPaste`), and `keydown` interception. |
+| Drag & drop | Blocked via `drop` and `beforeinput` (`insertFromDrop`). |
+| Modifier / non-character keys | `Shift`, `Control`, `Alt`, `Meta`, `CapsLock`, `Escape`, `ArrowRight`, `End`, and function keys are ignored as characters (`Tab` remains active for navigation). |
+| `Shift + letter` | `Shift` alone creates no record; the resulting uppercase `event.key` pushes one `{ char, time }` entry. |
+| Mid-string / replacement edits | `Delete`, `ArrowLeft`, `ArrowUp`, `ArrowDown`, `Home`, and composition input are blocked. Typing over selected text appends at the end with `"REPLACEMENT DISABLED — use Clear Input (or Backspace) to start over; character appended at end."` |
+| Incorrect passphrase | Immediately denied (`INCORRECT_PASSPHRASE`), regardless of timing score. |
+| Invalid timing data | Non-finite or non-positive deltas (`delta <= 0`) and mismatched array lengths are rejected (`INVALID_TIMING_DATA`). |
+| Unexpected native mutations / autofill | `handleNativeInput()` checks `inputElement.value !== attempt.text` and resets unsynced attempts cleanly. |
+| Storage failures | Malformed JSON or invalid schema profiles are ignored with a warning banner. Failed history saves warn non-blockingly. Failed profile deletions retain `state.profile` in memory so state never contradicts persistence. |
 
-### Correction-Boundary Policy (Backspace)
-This implementation does **not** exclude intervals spanning a `Backspace` correction. When the user presses `Backspace`, `removeLastCharacterRecord()` pops the final `{ char, time }` entry and `syncAttemptFromKeystrokes()` recomputes intervals from the remaining consecutive timestamps. That guarantees `n` characters always yield `n - 1` strictly ordered intervals with zero gaps or off-by-one errors.
+<details>
+<summary><b>Correction-Boundary Policy &amp; Supported Character Set</b></summary>
 
-### Supported Character Set
-Ordinary single-key English keyboard characters (`event.key.length === 1`), including letters, digits, spaces, punctuation, and `Shift`-modified characters. IME/composition input and multi-code-unit Unicode sequences are intentionally blocked to preserve exact per-character timing.
+<br>
+
+- **Correction-boundary policy (Backspace):** This implementation does **not** exclude intervals spanning a `Backspace` correction. Popping the final `{ char, time }` record and recomputing deltas between the remaining consecutive records ensures $n$ characters always yield $n - 1$ strictly ordered intervals with no gaps or off-by-one errors.
+- **Supported character set:** Ordinary single-key English keyboard characters (`event.key.length === 1`), including letters, digits, spaces, punctuation, and `Shift`-modified characters. IME/composition input and multi-code-unit Unicode sequences are intentionally blocked to preserve exact per-character timing.
+
+</details>
 
 ---
 
-## 7. Project Structure
+## Tech Stack & Project Structure
+
+| Layer | Choice |
+| :--- | :--- |
+| Markup | Semantic HTML5 (`<header>`, `<main>`, `<section>`, `<article>`, `<form>`, `<label>`, `<output>`, `<footer>`) |
+| Styling | Pure CSS3 (custom properties, CSS Grid, Flexbox, responsive breakpoints) |
+| JavaScript | ES6+ native modules (`<script type="module">`) |
+| APIs | `performance.now()`, Keyboard/Input/Clipboard events, `localStorage` |
+| Dependencies | **None** — zero frameworks, UI kits, math libraries, CDNs, or external fonts |
 
 ```text
 scriptwar-cadence-lock/
@@ -208,21 +265,16 @@ scriptwar-cadence-lock/
 │   └── ui.js           # Safe DOM rendering (createElement + textContent only; no innerHTML)
 ├── assets/
 │   └── screenshots/    # Application screenshots
-├── README.md           # Technical documentation & Q&A
+├── README.md
 └── .gitignore
 ```
 
 ---
 
-## 8. Installation and Execution
+## Run Locally & Testing
 
-### Prerequisites
-- A modern browser (Chrome, Edge, Firefox, or Safari).
-- Any local static HTTP server (Python 3, Node.js, or VS Code Live Server).
-
-### Run Locally
-
-From the project root directory:
+### Prerequisites & Startup
+Serve over HTTP so the browser allows native ES module imports (`<script type="module">` is blocked under `file://` due to CORS):
 
 ```bash
 # Option 1: Python 3
@@ -232,26 +284,26 @@ python -m http.server 4173
 npx serve -l 4173 .
 ```
 
-Then open **`http://127.0.0.1:4173`** (or the URL printed by your server).
+Then open **`http://127.0.0.1:4173`** in any modern browser.
 
-### Why a Local Server Is Required
-`index.html` loads `js/app.js` using native ES modules (`<script type="module" src="./js/app.js">`). Modern browsers enforce CORS on module scripts and block ES module imports when opened directly from disk via a `file://` URL.
+<details>
+<summary><b>Automated Checks Executed (Node.js)</b></summary>
 
----
+<br>
 
-## 9. Testing and Validation
-
-### Automated Checks Executed (Node.js)
-The pure ES modules, syntax, bindings, and HTTP asset serving were validated via Node:
 - `node --check` passed on all 8 JavaScript modules.
 - All ES module import/export bindings matched across all 8 files.
 - All 52 DOM element IDs queried in `js/ui.js` exist in `index.html`.
 - Zero disallowed patterns (`innerHTML`, `document.write`, `eval(`, `Date.now`, external URLs/CDNs).
-- All local HTTP routes (`/`, `css/style.css`, and all 8 JS modules) returned `200 OK` with correct MIME types.
-- Deterministic unit assertions passed for interval calculation, `200 ms` vs `300 ms` = `50%`, scoring asymmetry table, `25%–100%` tolerance clamping, wrong-passphrase rejection, `5 letters → 2 Backspaces → Shift+F`, 3-step enrollment + mismatch reset, per-attempt normalized averaging, `localStorage` schema/corrupt-JSON handling, and max-5 history truncation.
+- Local HTTP routes (`/`, `css/style.css`, and all 8 JS modules) returned `200 OK` with expected MIME types.
+- Deterministic unit assertions passed for interval math, `200 ms` vs `300 ms` = `50%`, scoring asymmetry table, `25%–100%` tolerance clamping, wrong-passphrase rejection, `5 letters → 2 Backspaces → Shift+F`, 3-step enrollment + mismatch reset, per-attempt normalized averaging, `localStorage` schema/corrupt-JSON handling, and max-5 history truncation.
 
-### Manual Test Cases
-Key browser scenarios to exercise with DevTools Console open:
+</details>
+
+<details>
+<summary><b>Manual Browser Test Cases</b></summary>
+
+<br>
 
 | Scenario | Expected Result |
 | :--- | :--- |
@@ -263,55 +315,72 @@ Key browser scenarios to exercise with DevTools Console open:
 | Backspace & Clear Input | 5 chars → 2 Backspaces → `Shift` + letter gives 4 chars / 3 intervals; Clear Input resets to `0/0` |
 | Held-down keys | `event.repeat` is ignored with no duplicate characters |
 | Paste & drop prevention | `Ctrl+V` / paste / drag-and-drop blocked in both modes with feedback |
-| Tolerance slider (`25%–100%`) | Verdict updates live on the last completed attempt without retyping or duplicating history |
-| Malformed `localStorage` | Invalid JSON under `cadence-lock-profile-v1` is rejected safely with a warning banner |
-| Refresh persistence | Reloading after enrollment opens directly in Verification with the saved profile intact |
-| Responsive & keyboard-only UX | No horizontal overflow down to `390px`; tabs (`ArrowLeft`/`ArrowRight`/`Home`/`End`) and modal (`Tab`/`Shift+Tab`/`Escape`) work cleanly |
+| Tolerance slider (`25%–100%`) | Verdict updates live without retyping or duplicating history |
+| Malformed `localStorage` | Invalid JSON under `cadence-lock-profile-v1` is rejected safely with warning banner |
+| Refresh persistence | Reloading after enrollment opens directly in Verification with saved profile intact |
+| Responsive & keyboard-only UX | No horizontal overflow down to `390px`; tabs and modal remain fully keyboard-operable |
+
+</details>
 
 ---
 
-## 10. Screenshots
+## Screenshot Gallery
 
-### Enrollment Mode (3-Step Progress)
-![Enrollment mode with steps 1 and 2 completed and step 3 active](./assets/screenshots/enrollment.png)
-
-### Verification — Access Granted (`86.3%` vs `76%` Threshold)
-![Verification mode showing access granted with 86.3% similarity](./assets/screenshots/auth-granted.png)
-
-### Live Cadence Comparison & Attempt History (Last 5)
-![Live cadence expected vs actual bars alongside the last 5 attempt history log](./assets/screenshots/cadence-and-history.png)
-
-### Verification — Access Denied (`42.6%` vs `85%` Threshold)
-![Verification mode showing access denied with 42.6% similarity and mismatch bars](./assets/screenshots/auth-denied.png)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="./assets/screenshots/enrollment.png" alt="3-step enrollment progress with steps 1 and 2 done and step 3 active">
+      <br>
+      <sub><b>Enrollment Mode</b> — Steps 1 &amp; 2 completed, step 3 active with live keystroke telemetry.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="./assets/screenshots/auth-denied.png" alt="Verification denied with 42.6% similarity below 85% threshold">
+      <br>
+      <sub><b>Access Denied</b> — Passphrase matched, but <b>42.6%</b> similarity fell below the <b>85%</b> threshold.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="./assets/screenshots/cadence-and-history.png" alt="Live cadence expected vs actual bars alongside last 5 attempt history log" width="90%">
+      <br>
+      <sub><b>Live Cadence Comparison &amp; Attempt History</b> — Expected vs. actual timing bars with deltas, <code>MATCH</code>/<code>DRIFT</code> badges, and the last 5 audit entries.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 11. Limitations and Security
+## Limitations & Security
 
-- **`localStorage` is not secure storage.** It is unencrypted, readable, and modifiable via browser DevTools.
-- **Plaintext passphrase storage.** The enrolled passphrase is stored in plaintext inside `cadence-lock-profile-v1` so exact verification and cadence labels work locally.
-- **Educational demonstration only.** This project demonstrates client-side keystroke dynamics concepts and is **not** production-grade biometric or identity authentication.
-- **Similarity is not identity probability.** A `90%` **Rhythm Similarity** score measures closeness under the arithmetic formula above — it does **not** mean a 90% statistical probability that the typist is the enrolled user.
-- **Formula asymmetry.** Deviations above `2×` the expected interval clamp at `0%`.
+> [!WARNING]
+> **Educational demo only — not production authentication.** Profiles are stored locally in unencrypted `localStorage` (including the plaintext passphrase) so verification and cadence labels can run client-side. Anyone with browser DevTools access can inspect or modify the stored profile.
+
+- **Similarity is not identity probability.** A `90%` **Rhythm Similarity** score measures closeness under the arithmetic formula above — it does **not** represent a 90% statistical probability that the typist is the enrolled user.
+- **Formula asymmetry.** Deviations exceeding `2×` the expected interval clamp at `0%`.
 
 ---
 
-## 12. Technical Q&A
+## Technical Q&A
 
-### Question 01
+### Question 01 — Keystroke & Timestamp Synchronization
+
 > *"If I type 5 letters, hit Backspace twice, and then hold Shift for a capital letter, how does your keydown handler keep the timestamps synced with the actual text? Show me where you handle that in your code."*
 
-In `js/input.js`, each captured character and its `performance.now()` timestamp are stored together inside **one authoritative array**: `attempt.keystrokes = [{ char, time }, ...]`. Both `attempt.text` and `attempt.intervals` are derived from that single array by `syncAttemptFromKeystrokes()` — never tracked in separate arrays that could drift out of sync.
+**Explanation**
 
-`handleKeydown()` inside `attachInputController()` uses a controlled input strategy (`event.preventDefault()` on handled keys) so the browser never modifies the `<input>` independently:
+`js/input.js` avoids maintaining separate `chars[]` and `timestamps[]` arrays that can drift out of sync. Every character and its `performance.now()` timestamp live together in **one authoritative array**: `attempt.keystrokes = [{ char, time }, ...]`. Both `attempt.text` and `attempt.intervals` are derived from it via `syncAttemptFromKeystrokes()`.
 
-1. **5 letters typed:** Each printable key (`event.key.length === 1` without `Ctrl`/`Alt`/`Meta`) calls `appendCharacterRecord(attempt, event.key, captureTimestamp())`, pushing `{ char, time }` and rebuilding `attempt.text` (5 chars) and `attempt.intervals` (4 intervals).
-2. **Backspace twice:** `event.key === "Backspace"` calls `removeLastCharacterRecord(attempt)` twice, executing `attempt.keystrokes.pop()` and recalculating `attempt.text` (3 chars) and `attempt.intervals` (2 intervals).
-3. **Hold `Shift` for a capital letter:** Pressing `Shift` alone hits the modifier exclusion guard and returns without pushing anything; held-down repeats are blocked by `if (event.repeat)`. Pressing the letter while holding `Shift` supplies the uppercase `event.key` (e.g., `"A"`), pushing one `{ char: "A", time }` record — leaving **4 characters, 4 timestamps, and 3 intervals**.
-4. **Consistency safeguard:** `handleNativeInput()` checks `inputElement.value !== attempt.text` so unexpected autofill or browser mutations reset the attempt cleanly instead of accepting unsynced text.
+Inside `attachInputController()`, `handleKeydown()` uses a controlled input strategy (`event.preventDefault()` on handled keys):
+
+1. **5 letters typed** — Each printable key (`event.key.length === 1` without `Ctrl`/`Alt`/`Meta`) calls `appendCharacterRecord(attempt, event.key, captureTimestamp())`, pushing `{ char, time }` and rebuilding `text` (5 chars) and `intervals` (4 intervals).
+2. **Backspace twice** — `event.key === "Backspace"` calls `removeLastCharacterRecord(attempt)` twice, executing `attempt.keystrokes.pop()` and recalculating `text` (3 chars) and `intervals` (2 intervals).
+3. **Hold `Shift` for a capital letter** — `Shift` alone hits the modifier exclusion guard and returns without recording anything; held-down repeats are blocked by `if (event.repeat)`. Pressing the letter while holding `Shift` supplies the uppercase `event.key` (e.g., `"A"`), pushing one `{ char: "A", time }` entry — leaving **4 characters, 4 timestamps, and 3 intervals**.
+4. **Autofill / mutation safeguard** — `handleNativeInput()` checks `inputElement.value !== attempt.text` and resets the attempt safely if anything ever drifts out of sync.
+
+**Relevant Code (`js/input.js`)**
 
 ```js
-// js/input.js — excerpt from handleKeydown()
+// handleKeydown() — controlled capture inside attachInputController()
 if (event.repeat) {
   event.preventDefault();
   onHygieneAlert("KEY REPEAT IGNORED — release and press each key once.", "error");
@@ -352,7 +421,7 @@ if (event.key.length === 1) {
 ```
 
 ```js
-// js/input.js — single source of truth helpers
+// Single-source-of-truth helpers
 export function syncAttemptFromKeystrokes(attempt) {
   attempt.text = attempt.keystrokes.map((entry) => entry.char).join("");
   if (attempt.keystrokes.length < 2) {
@@ -373,13 +442,27 @@ export function removeLastCharacterRecord(attempt) {
 
 ---
 
-### Question 02
+### Question 02 — Scoring Exact Result & Tolerance Slider Behavior
+
 > *"Open your scoring function. If the saved gap between two keys is 200ms and I type it in 300ms, what exact score does your code give me, and what changes when I drag the tolerance slider?"*
 
-In `js/scoring.js`, `calculateIntervalScore(expected, actual)` computes:
+**Result**
+
+| Saved Gap ($E$) | Typed Gap ($A$) | $\lvert A - E \rvert$ | Relative Error | Exact Score |
+| :---: | :---: | :---: | :---: | :---: |
+| `200 ms` | `300 ms` | `100 ms` | `100 / 200 = 0.5` | **`50%`** |
+
+For multi-character passphrases, `calculateSimilarity()` returns the arithmetic mean of all individual transition scores with no intermediate rounding.
+
+**What changes when you drag the tolerance slider?**  
+Nothing inside `calculateIntervalScore()` or `calculateSimilarity()` changes, and the enrolled profile is untouched. The slider (`25%–100%`, default `75%`, step `1%`) updates `state.tolerance` in `js/app.js` and calls `reevaluateLastVerification()`, passing the **unchanged** similarity into `authenticate()`:
+
+- Slider at **`25%`–`50%`** → `50 >= tolerance` → **ACCESS GRANTED** (`unlocked: true`)
+- Slider at **`51%`–`100%`** (including default **`75%`**) → `50 < tolerance` → **ACCESS DENIED** (`reason: "RHYTHM_MISMATCH"`)
+
+**Relevant Code (`js/scoring.js`)**
 
 ```js
-// js/scoring.js
 export function calculateIntervalScore(expected, actual) {
   if (!isValidInterval(expected) || !isValidInterval(actual)) {
     throw new Error("Invalid interval");
@@ -395,21 +478,7 @@ export function calculateSimilarity(expected, actual) {
   }
   return total / expected.length;
 }
-```
 
-For **saved gap `expected = 200` ms** and **typed gap `actual = 300` ms**:
-
-- `Math.abs(300 - 200)` = `100`
-- `100 / 200` = `0.5`
-- `(1 - 0.5) * 100` = **`50` (exact score: `50%`)**
-
-For longer passphrases, `calculateSimilarity()` returns the arithmetic mean across all interval scores without intermediate rounding.
-
-**What changes when you drag the tolerance slider?**  
-The slider (`25%`–`100%`, default `75%`, step `1%`) **never** changes the similarity score or the enrolled profile. Instead, its `input` handler in `js/app.js` updates `state.tolerance` and calls `reevaluateLastVerification()`, which passes the unchanged similarity score into `authenticate()`:
-
-```js
-// js/scoring.js
 export function authenticate({ passphraseCorrect, similarity, tolerance }) {
   if (!passphraseCorrect) {
     return { unlocked: false, reason: "INCORRECT_PASSPHRASE" };
@@ -421,7 +490,3 @@ export function authenticate({ passphraseCorrect, similarity, tolerance }) {
   };
 }
 ```
-
-For that **`50%`** score (assuming the passphrase matches):
-- Slider at **`25%`–`50%`** → `50 >= tolerance` → **ACCESS GRANTED** (`unlocked: true`)
-- Slider at **`51%`–`100%`** (including default **`75%`**) → `50 < tolerance` → **ACCESS DENIED** (`reason: "RHYTHM_MISMATCH"`)
