@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="CadenceLock (Lite) — Pure Vanilla JavaScript keystroke rhythm authentication system using performance.now() timing dynamics.">
+  <title>CADENCE_LOCK // Keystroke Rhythm Authenticator</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="site-header card">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">CL</div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1 class="brand-title">CADENCE_LOCK</h1>
+            <span class="tag tag-yellow">LITE</span>
+          </div>
+          <p class="brand-subtitle">Keystroke Dynamics &amp; Timing Rhythm Authenticator</p>
+        </div>
+      </div>
+
+      <div class="header-status-group">
+        <div class="status-pill-row">
+          <span id="system-status-pill" class="status-pill" data-state="idle">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="system-status-text">SYSTEM READY</span>
+          </span>
+          <span id="profile-status-pill" class="status-pill status-pill-profile" data-enrolled="false">
+            <span id="profile-status-text">NO PROFILE</span>
+          </span>
+        </div>
+
+        <div class="header-actions">
+          <button type="button" id="btn-reenroll" class="btn btn-secondary btn-sm" hidden>
+            RE-ENROLL
+          </button>
+          <button type="button" id="btn-clear-profile" class="btn btn-danger btn-sm" hidden>
+            CLEAR PROFILE
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="storage-warning" class="banner banner-danger" role="alert" hidden>
+      <span class="mono-label">STORAGE ERROR</span>
+      <span id="storage-warning-text"></span>
+    </div>
+
+    <main class="workspace-grid">
+      <!-- Primary Interactive Column -->
+      <div class="primary-col">
+        <section class="card workspace-card" aria-label="Authentication workspace">
+          <div class="mode-tabs" role="tablist" aria-label="Authentication mode">
+            <button
+              type="button"
+              id="tab-enrollment"
+              class="mode-tab"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-workspace"
+              tabindex="0"
+              data-mode="enrollment"
+            >
+              <span class="tab-index mono-label">01</span>
+              <span>ENROLLMENT</span>
+            </button>
+            <button
+              type="button"
+              id="tab-verification"
+              class="mode-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-workspace"
+              tabindex="-1"
+              data-mode="verification"
+            >
+              <span class="tab-index mono-label">02</span>
+              <span>VERIFICATION</span>
+            </button>
+          </div>
+
+          <div
+            id="panel-workspace"
+            class="workspace-body"
+            role="tabpanel"
+            aria-labelledby="tab-enrollment"
+          >
+            <div class="workspace-meta">
+              <div>
+                <p id="mode-kicker" class="mono-label mode-kicker">MODE // ENROLLMENT</p>
+                <h2 id="mode-heading" class="section-heading">Enroll Your Typing Rhythm</h2>
+              </div>
+              <span id="attempt-badge" class="tag tag-blue">STEP 1 / 3</span>
+            </div>
+
+            <p id="mode-instructions" class="instructions">
+              Type a custom passphrase (at least 2 characters) 3 consecutive times with your natural rhythm.
+              Paste, repeat keys, and mid-string edits are blocked to keep timing accurate.
+            </p>
+
+            <!-- Enrollment 3-Step Progress -->
+            <div id="enrollment-progress" class="enrollment-progress" aria-label="Enrollment progress">
+              <div class="progress-step" data-step="1" data-status="active">
+                <span class="step-num mono-label">01</span>
+                <span class="step-state mono-label">ACTIVE</span>
+                <span class="step-detail" data-step-detail="1">Waiting for attempt</span>
+              </div>
+              <div class="progress-step" data-step="2" data-status="pending">
+                <span class="step-num mono-label">02</span>
+                <span class="step-state mono-label">PENDING</span>
+                <span class="step-detail" data-step-detail="2">Locked</span>
+              </div>
+              <div class="progress-step" data-step="3" data-status="pending">
+                <span class="step-num mono-label">03</span>
+                <span class="step-state mono-label">PENDING</span>
+                <span class="step-detail" data-step-detail="3">Locked</span>
+              </div>
+            </div>
+
+            <!-- Enrolled Reference Hint (Verification Mode) -->
+            <div id="enrolled-hint" class="enrolled-hint" hidden>
+              <span class="mono-label">ENROLLED PASSPHRASE LENGTH</span>
+              <span id="enrolled-meta-text" class="mono-value"></span>
+            </div>
+
+            <!-- Controlled Passphrase Form -->
+            <form id="cadence-form" class="cadence-form" novalidate>
+              <div class="field-group">
+                <div class="label-row">
+                  <label for="passphrase-input" class="field-label mono-label">
+                    PASSPHRASE INPUT
+                  </label>
+                  <label class="toggle-inline">
+                    <input type="checkbox" id="toggle-mask" class="checkbox-input">
+                    <span class="mono-label">MASK TEXT</span>
+                  </label>
+                </div>
+
+                <div class="input-frame">
+                  <input
+                    id="passphrase-input"
+                    name="passphrase"
+                    type="text"
+                    class="passphrase-input"
+                    placeholder="Type passphrase here (e.g. script wars 2026)"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    aria-describedby="input-telemetry hygiene-feedback"
+                  >
+                </div>
+
+                <div id="input-telemetry" class="input-telemetry mono-label">
+                  <span id="char-count">0 CHARS</span>
+                  <span id="interval-count">0 INTERVALS</span>
+                  <span id="last-delta">LAST GAP: —</span>
+                  <span id="hygiene-chip" class="hygiene-chip">PASTE BLOCKED</span>
+                </div>
+              </div>
+
+              <div
+                id="hygiene-feedback"
+                class="hygiene-feedback"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+              ></div>
+
+              <div class="form-actions">
+                <button type="submit" id="btn-submit" class="btn btn-primary">
+                  RECORD ATTEMPT (1/3)
+                </button>
+                <button type="button" id="btn-clear-input" class="btn btn-secondary">
+                  CLEAR INPUT
+                </button>
+                <button type="button" id="btn-reset-attempt" class="btn btn-secondary">
+                  RESET SEQUENCE
+                </button>
+              </div>
+            </form>
+
+            <!-- Accessible Feedback Banner -->
+            <output
+              id="feedback-banner"
+              class="feedback-banner"
+              data-tone="neutral"
+              aria-live="polite"
+              aria-atomic="true"
+            >
+              <span id="feedback-code" class="mono-label feedback-code">ENROLLMENT REQUIRED</span>
+              <span id="feedback-message" class="feedback-message">
+                Enter your chosen passphrase and press Enter or click Record Attempt to start step 1 of 3.
+              </span>
+            </output>
+          </div>
+        </section>
+
+        <!-- Live Cadence Visualization -->
+        <section class="card cadence-card" aria-labelledby="cadence-heading">
+          <div class="card-header-row">
+            <div>
+              <p class="mono-label kicker">TIMING TELEMETRY // PERFORMANCE.NOW()</p>
+              <h2 id="cadence-heading" class="section-heading">Live Cadence Comparison</h2>
+            </div>
+            <div class="legend" aria-label="Bar color legend">
+              <span class="legend-item"><span class="legend-swatch swatch-blue"></span>Expected</span>
+              <span class="legend-item"><span class="legend-swatch swatch-lime"></span>Match</span>
+              <span class="legend-item"><span class="legend-swatch swatch-yellow"></span>Drift</span>
+              <span class="legend-item"><span class="legend-swatch swatch-danger"></span>Mismatch</span>
+            </div>
+          </div>
+
+          <div id="cadence-summary" class="cadence-summary mono-label" hidden></div>
+
+          <div id="cadence-bars" class="cadence-bars" aria-live="polite">
+            <div class="empty-state">
+              <p class="mono-label">NO INTERVAL DATA YET</p>
+              <p>Type at least two characters to capture real-time inter-key flight times in milliseconds.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Sidebar Column -->
+      <aside class="side-col" aria-label="Results, settings, and history">
+        <!-- Authentication Result Card -->
+        <article class="card result-card" aria-labelledby="result-heading">
+          <div class="card-header-row">
+            <div>
+              <p class="mono-label kicker">VERDICT // ENGINE</p>
+              <h2 id="result-heading" class="section-heading">Authentication Result</h2>
+            </div>
+            <span id="result-badge" class="tag" data-outcome="pending">STANDBY</span>
+          </div>
+
+          <div class="result-score-box">
+            <div class="result-score-label mono-label">RHYTHM SIMILARITY</div>
+            <output id="result-similarity" class="result-score">—</output>
+            <div class="result-threshold-track" aria-hidden="true">
+              <div id="result-score-fill" class="result-score-fill"></div>
+              <div id="result-threshold-marker" class="result-threshold-marker"></div>
+            </div>
+          </div>
+
+          <dl class="result-metrics">
+            <div class="metric-row">
+              <dt class="mono-label">PASSPHRASE</dt>
+              <dd id="result-passphrase-status" class="mono-value">—</dd>
+            </div>
+            <div class="metric-row">
+              <dt class="mono-label">THRESHOLD</dt>
+              <dd id="result-threshold-value" class="mono-value">75%</dd>
+            </div>
+            <div class="metric-row">
+              <dt class="mono-label">MODE</dt>
+              <dd id="result-mode-value" class="mono-value">STRICT MS</dd>
+            </div>
+            <div class="metric-row">
+              <dt class="mono-label">REASON</dt>
+              <dd id="result-reason" class="mono-value">Awaiting verification attempt</dd>
+            </div>
+          </dl>
+        </article>
+
+        <!-- Settings Card -->
+        <section class="card settings-card" aria-labelledby="settings-heading">
+          <div>
+            <p class="mono-label kicker">PARAMETERS // CONFIG</p>
+            <h2 id="settings-heading" class="section-heading">Verification Settings</h2>
+          </div>
+
+          <div class="setting-block">
+            <div class="setting-label-row">
+              <label for="tolerance-slider" class="mono-label">TOLERANCE THRESHOLD</label>
+              <output id="tolerance-output" for="tolerance-slider" class="tag tag-yellow">75%</output>
+            </div>
+            <input
+              type="range"
+              id="tolerance-slider"
+              class="tolerance-slider"
+              min="50"
+              max="100"
+              step="1"
+              value="75"
+              aria-describedby="tolerance-help"
+            >
+            <div class="range-ticks mono-label" aria-hidden="true">
+              <span>50%</span>
+              <span>75%</span>
+              <span>100%</span>
+            </div>
+            <p id="tolerance-help" class="setting-help">
+              Sets the minimum similarity required to unlock. Does not alter the scoring formula or enrolled profile.
+            </p>
+          </div>
+
+          <fieldset class="setting-block mode-fieldset">
+            <legend class="mono-label fieldset-legend">RHYTHM MODE</legend>
+            <div class="radio-card-group">
+              <label class="radio-card">
+                <input type="radio" name="rhythm-mode" value="strict" checked>
+                <span class="radio-card-body">
+                  <span class="radio-card-title mono-label">STRICT MS</span>
+                  <span class="radio-card-desc">Compare raw millisecond gaps directly.</span>
+                </span>
+              </label>
+              <label class="radio-card">
+                <input type="radio" name="rhythm-mode" value="normalized">
+                <span class="radio-card-body">
+                  <span class="radio-card-title mono-label">NORMALIZED</span>
+                  <span class="radio-card-desc">Compare relative rhythm ratio (gap ÷ mean).</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        </section>
+
+        <!-- Attempt History Card (Optional Feature) -->
+        <section class="card history-card" aria-labelledby="history-heading">
+          <div class="card-header-row">
+            <div>
+              <p class="mono-label kicker">AUDIT LOG // LAST 5</p>
+              <h2 id="history-heading" class="section-heading">Attempt History</h2>
+            </div>
+            <button type="button" id="btn-clear-history" class="btn btn-secondary btn-xs" hidden>
+              CLEAR LOG
+            </button>
+          </div>
+
+          <div id="history-list" class="history-list">
+            <p class="history-empty">No verification attempts recorded yet. Passphrases and raw timestamps are never logged.</p>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- In-App Confirmation Modal (No browser confirm() flicker) -->
+    <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
+      <div class="modal-card card">
+        <p class="mono-label kicker">CONFIRM ACTION</p>
+        <h2 id="confirm-title" class="section-heading">Are you sure?</h2>
+        <p id="confirm-description" class="instructions"></p>
+        <div class="form-actions">
+          <button type="button" id="confirm-accept" class="btn btn-danger">CONFIRM</button>
+          <button type="button" id="confirm-cancel" class="btn btn-secondary">CANCEL</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer card">
+      <p class="mono-label">
+        CADENCE_LOCK LITE // PURE HTML5 + CSS3 + ES6+ // ZERO EXTERNAL DEPENDENCIES
+      </p>
+      <p class="footer-note">
+        Demo notice: Profiles are stored locally in <code>localStorage</code> and are user-modifiable — intended as a biometric-style demonstration, not production identity security.
+      </p>
+    </footer>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
