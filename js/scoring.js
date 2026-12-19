@@ -101,6 +101,7 @@ export function authenticate({ passphraseCorrect, similarity, tolerance }) {
 export function evaluateAttempt({
   passphrase,
   expectedIntervals,
+  expectedNormalizedIntervals = null,
   actualIntervals,
   passphraseCorrect,
   tolerance,
@@ -139,9 +140,15 @@ export function evaluateAttempt({
     };
   }
 
+  const hasPrecomputedNormalized =
+    isValidIntervalArray(expectedNormalizedIntervals) &&
+    expectedNormalizedIntervals.length === expectedIntervals.length;
+
   const expectedForScore =
     rhythmMode === "normalized"
-      ? normalizeIntervals(expectedIntervals)
+      ? (hasPrecomputedNormalized
+          ? expectedNormalizedIntervals
+          : normalizeIntervals(expectedIntervals))
       : expectedIntervals;
 
   const actualForScore =

@@ -46,6 +46,7 @@ import {
 
 const dom = createDomRefs();
 let pendingConfirmAction = null;
+let lastFocusedElement = null;
 let hygieneTimerId = null;
 
 function clearHygieneSoon() {
@@ -68,17 +69,56 @@ function handleHygieneAlert(message, tone = "error") {
 }
 
 function openConfirmModal({ title, description, acceptLabel, onConfirm }) {
+  lastFocusedElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   dom.confirmTitle.textContent = title;
   dom.confirmDescription.textContent = description;
   dom.confirmAccept.textContent = acceptLabel;
   pendingConfirmAction = onConfirm;
+  dom.appContent.inert = true;
   dom.confirmModal.hidden = false;
   dom.confirmCancel.focus();
 }
 
-function closeConfirmModal() {
+function closeConfirmModal({ restoreFocus = true } = {}) {
+  const elementToRestore = lastFocusedElement;
   dom.confirmModal.hidden = true;
+  dom.appContent.inert = false;
   pendingConfirmAction = null;
+  lastFocusedElement = null;
+
+  if (restoreFocus && elementToRestore && document.contains(elementToRestore)) {
+    elementToRestore.focus();
+  }
+}
+
+function getModalFocusableElements() {
+  return [dom.confirmAccept, dom.confirmCancel].filter((el) => el && !el.disabled);
+}
+
+function trapModalTabKey(event) {
+  if (dom.confirmModal.hidden || event.key !== "Tab") {
+    return;
+  }
+
+  const focusable = getModalFocusableElements();
+  if (focusable.length === 0) {
+    event.preventDefault();
+    return;
+  }
+
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = document.activeElement;
+
+  if (event.shiftKey) {
+    if (active === first || !dom.confirmModal.contains(active)) {
+      event.preventDefault();
+      last.focus();
+    }
+  } else if (active === last || !dom.confirmModal.contains(active)) {
+    event.preventDefault();
+    first.focus();
+  }
 }
 
 function switchMode(nextMode, focusInput = false) {
@@ -302,10 +342,12 @@ function handleVerificationSubmit() {
 
   const passphraseCorrect = text === state.profile.passphrase;
   const expectedIntervals = state.profile.profile.intervals;
+  const expectedNormalizedIntervals = state.profile.profile.normalizedIntervals || null;
 
   const evaluation = evaluateAttempt({
     passphrase: state.profile.passphrase,
     expectedIntervals,
+    expectedNormalizedIntervals,
     actualIntervals,
     passphraseCorrect,
     tolerance: state.tolerance,
@@ -326,7 +368,12 @@ function handleVerificationSubmit() {
     reason: evaluation.reason,
     rhythmMode: state.rhythmMode
   });
-  saveHistory(state.history);
+  const historySaveResult = saveHistory(state.history);
+  if (!historySaveResult.ok) {
+    state.storageError = `Attempt history could not be saved: ${historySaveResult.error}`;
+  } else if (state.storageAvailable && state.storageError?.startsWith("Attempt history")) {
+    state.storageError = null;
+  }
 
   resetCurrentAttempt();
   dom.input.value = "";
@@ -399,6 +446,7 @@ function reevaluateLastVerification() {
   const evaluation = evaluateAttempt({
     passphrase: state.profile.passphrase,
     expectedIntervals: state.profile.profile.intervals,
+    expectedNormalizedIntervals: state.profile.profile.normalizedIntervals || null,
     actualIntervals: state.lastVerification.actualIntervals,
     passphraseCorrect: state.lastVerification.passphraseCorrect,
     tolerance: state.tolerance,
@@ -525,15 +573,26 @@ function bindEvents() {
       acceptLabel: "DELETE PROFILE",
       onConfirm: () => {
         const res = clearStoredProfile();
+        if (!res.ok) {
+          // Fix G: reconcile in-memory state with actual persistence result
+          state.storageError = `Failed to delete saved profile from localStorage: ${res.error}`;
+          setStatus("error");
+          setFeedback(
+            "STORAGE ERROR",
+            "Could not delete the saved profile from localStorage. Your profile remains active until storage access succeeds.",
+            "error"
+          );
+          renderHeader(dom, state);
+          renderFeedbackBanner(dom, state);
+          dom.btnClearProfile.focus();
+          return;
+        }
+
+        state.storageError = null;
         state.profile = null;
         state.lastVerification = null;
         resetEnrollmentSequence();
         dom.input.value = "";
-
-        if (!res.ok) {
-          state.storageError = res.error;
-        }
-
         state.mode = "enrollment";
         setStatus("idle");
         setFeedback(
@@ -548,31 +607,43 @@ function bindEvents() {
   });
 
   dom.btnClearHistory.addEventListener("click", () => {
+    const res = clearStoredHistory();
+    if (!res.ok) {
+      state.storageError = `Attempt history could not be cleared from storage: ${res.error}`;
+      renderHeader(dom, state);
+      return;
+    }
     clearHistoryEntries();
-    clearStoredHistory();
+    if (state.storageAvailable && state.storageError?.startsWith("Attempt history")) {
+      state.storageError = null;
+    }
+    renderHeader(dom, state);
     renderHistory(dom, state);
   });
 
   dom.confirmAccept.addEventListener("click", () => {
     const action = pendingConfirmAction;
-    closeConfirmModal();
+    closeConfirmModal({ restoreFocus: false });
     if (typeof action === "function") {
       action();
     }
   });
 
-  dom.confirmCancel.addEventListener("click", closeConfirmModal);
+  dom.confirmCancel.addEventListener("click", () => closeConfirmModal({ restoreFocus: true }));
 
   dom.confirmModal.addEventListener("click", (event) => {
     if (event.target === dom.confirmModal) {
-      closeConfirmModal();
+      closeConfirmModal({ restoreFocus: true });
     }
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !dom.confirmModal.hidden) {
-      closeConfirmModal();
+    if (dom.confirmModal.hidden) return;
+    if (event.key === "Escape") {
+      closeConfirmModal({ restoreFocus: true });
+      return;
     }
+    trapModalTabKey(event);
   });
 }
 

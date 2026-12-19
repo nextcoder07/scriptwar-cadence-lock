@@ -88,6 +88,8 @@ export function getIntervals(keystrokes) {
 
 /**
  * Averages corresponding inter-key intervals across exactly 3 valid enrollment attempts.
+ * Computes both raw millisecond averages and per-attempt normalized averages
+ * so Normalized Rhythm Mode remains mathematically consistent across varying speeds.
  */
 export function calculateAverageProfile(attempts) {
   if (!Array.isArray(attempts) || attempts.length !== 3) {
@@ -119,6 +121,44 @@ export function calculateAverageProfile(attempts) {
 
     if (!isValidInterval(mean)) {
       throw new Error("Invalid averaged interval");
+    }
+
+    return mean;
+  });
+}
+
+/**
+ * Normalizes each of the 3 enrollment attempts independently, then averages
+ * the normalized ratio profiles position by position.
+ */
+export function calculateNormalizedAverageProfile(attempts) {
+  if (!Array.isArray(attempts) || attempts.length !== 3) {
+    throw new Error("Exactly three attempts are required");
+  }
+
+  const basePassphrase = attempts[0]?.passphrase;
+  if (typeof basePassphrase !== "string" || basePassphrase.length < 2) {
+    throw new Error("Invalid enrollment passphrase");
+  }
+
+  if (attempts.some((attempt) => attempt?.passphrase !== basePassphrase)) {
+    throw new Error("Enrollment passphrases do not match");
+  }
+
+  const length = basePassphrase.length - 1;
+  const normalizedProfiles = attempts.map((attempt) => {
+    if (!isValidIntervalArray(attempt?.intervals) || attempt.intervals.length !== length) {
+      throw new Error("Inconsistent timing profiles");
+    }
+    return normalizeIntervals(attempt.intervals);
+  });
+
+  return normalizedProfiles[0].map((_, index) => {
+    const sum = normalizedProfiles.reduce((total, profile) => total + profile[index], 0);
+    const mean = sum / 3;
+
+    if (!isValidInterval(mean)) {
+      throw new Error("Invalid averaged normalized interval");
     }
 
     return mean;

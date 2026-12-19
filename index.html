@@ -9,6 +9,7 @@
 </head>
 <body>
   <div class="app-shell">
+    <div id="app-content" class="app-content">
     <header class="site-header card">
       <div class="brand-group">
         <div class="brand-mark" aria-hidden="true">CL</div>
@@ -214,8 +215,9 @@
           </div>
 
           <div id="cadence-summary" class="cadence-summary mono-label" hidden></div>
+          <div id="cadence-live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
-          <div id="cadence-bars" class="cadence-bars" aria-live="polite">
+          <div id="cadence-bars" class="cadence-bars">
             <div class="empty-state">
               <p class="mono-label">NO INTERVAL DATA YET</p>
               <p>Type at least two characters to capture real-time inter-key flight times in milliseconds.</p>
@@ -310,8 +312,8 @@
               <label class="radio-card">
                 <input type="radio" name="rhythm-mode" value="normalized">
                 <span class="radio-card-body">
-                  <span class="radio-card-title mono-label">NORMALIZED</span>
-                  <span class="radio-card-desc">Compare relative rhythm ratio (gap ÷ mean).</span>
+                  <span class="radio-card-title mono-label">NORMALIZED · EXP</span>
+                  <span class="radio-card-desc">Optional experimental mode: relative ratio (gap ÷ mean).</span>
                 </span>
               </label>
             </div>
@@ -337,6 +339,16 @@
       </aside>
     </main>
 
+    <footer class="site-footer card">
+      <p class="mono-label">
+        CADENCE_LOCK LITE // PURE HTML5 + CSS3 + ES6+ // ZERO EXTERNAL DEPENDENCIES
+      </p>
+      <p class="footer-note">
+        Demo notice: Profiles are stored locally in <code>localStorage</code> and are user-modifiable — intended as a biometric-style demonstration, not production identity security.
+      </p>
+    </footer>
+    </div>
+
     <!-- In-App Confirmation Modal (No browser confirm() flicker) -->
     <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title" hidden>
       <div class="modal-card card">
@@ -349,15 +361,6 @@
         </div>
       </div>
     </div>
-
-    <footer class="site-footer card">
-      <p class="mono-label">
-        CADENCE_LOCK LITE // PURE HTML5 + CSS3 + ES6+ // ZERO EXTERNAL DEPENDENCIES
-      </p>
-      <p class="footer-note">
-        Demo notice: Profiles are stored locally in <code>localStorage</code> and are user-modifiable — intended as a biometric-style demonstration, not production identity security.
-      </p>
-    </footer>
   </div>
 
   <script type="module" src="./js/app.js"></script>

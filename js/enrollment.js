@@ -4,7 +4,12 @@
  */
 
 import { REQUIRED_ENROLLMENT_ATTEMPTS } from "./state.js";
-import { calculateAverageProfile, getIntervals, validateKeystrokes } from "./timing.js";
+import {
+  calculateAverageProfile,
+  calculateNormalizedAverageProfile,
+  getIntervals,
+  validateKeystrokes
+} from "./timing.js";
 
 export function validatePassphrase(text) {
   if (typeof text !== "string" || text.length === 0) {
@@ -104,14 +109,16 @@ export function processEnrollmentAttempt(enrollment, attempt, rhythmMode = "stri
     };
   }
 
-  // Compute average timing profile across all 3 valid attempts
+  // Compute both raw ms average profile and per-attempt normalized average profile
   const averagedIntervals = calculateAverageProfile(nextAttempts);
+  const averagedNormalizedIntervals = calculateNormalizedAverageProfile(nextAttempts);
 
   const profile = {
     version: 1,
     passphrase: text,
     profile: {
-      intervals: averagedIntervals
+      intervals: averagedIntervals,
+      normalizedIntervals: averagedNormalizedIntervals
     },
     metadata: {
       enrollmentAttempts: REQUIRED_ENROLLMENT_ATTEMPTS,

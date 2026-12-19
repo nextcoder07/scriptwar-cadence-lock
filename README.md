@@ -17,9 +17,9 @@ A pure Vanilla HTML5, CSS3, and ES6+ JavaScript keystroke dynamics authenticator
 - **Deterministic Similarity Scoring** — Independent of the tolerance slider; evaluates each interval using `max(0, (1 - |A - E| / E) * 100)` and averages across all intervals with no intermediate rounding.
 - **Live Tolerance Threshold Slider (50%–100%)** — Adjusts the required minimum similarity to unlock and live re-evaluates completed verification results without altering the enrolled profile or scoring formula.
 - **Live Cadence Visualization** — Real-time expected vs. actual timing bars with transition labels, millisecond deltas, consistent scale, and accessible text badges (`MATCH`, `DRIFT`, `MISMATCH`, `CAPTURED`, `PENDING`).
-- **Dual Rhythm Modes (Optional)** — Switch between **Strict Millisecond Mode** (raw ms gaps) and **Normalized Rhythm Mode** (relative `gap ÷ mean` ratios).
+- **Dual Rhythm Modes (Optional / Experimental)** — Switch between **Strict Millisecond Mode** (raw ms gaps) and **Normalized Rhythm Mode** (each enrollment attempt is normalized independently via `gap ÷ mean` and averaged position-by-position).
 - **Attempt History Audit Log (Optional)** — Persists the last 5 verification attempts (timestamp, similarity, threshold, mode, outcome) without ever storing passphrases or raw timestamps.
-- **Accessible Neo-Brutalist UI** — Semantic HTML5 (`<header>`, `<main>`, `<section>`, `<article>`, `<form>`, `<label>`, `<output>`, `<footer>`), keyboard-navigable ARIA tabs (`ArrowLeft`/`ArrowRight`/`Home`/`End`), `aria-live` feedback regions, mask toggle, and responsive layout down to mobile widths.
+- **Accessible Neo-Brutalist UI** — Semantic HTML5 (`<header>`, `<main>`, `<section>`, `<article>`, `<form>`, `<label>`, `<output>`, `<footer>`), keyboard-navigable ARIA tabs (`ArrowLeft`/`ArrowRight`/`Home`/`End`), modal focus trapping with `inert` background and focus restoration, concise screen-reader live announcements, mask toggle, and responsive layout down to mobile widths.
 
 ---
 
@@ -103,14 +103,31 @@ IntervalScore = max(0, (1 - |A - E| / E) * 100)
 OverallSimilarity = sum(IntervalScore[0..n-1]) / n
 ```
 
-#### Normalized Rhythm Mode (optional)
-Before scoring, both expected and actual interval arrays are divided by their own arithmetic mean via `normalizeIntervals()`:
+#### Normalized Rhythm Mode (optional, experimental)
+To remain mathematically consistent even when overall typing speed varies across repetitions, **each of the three enrollment attempts is normalized independently** by its own arithmetic mean (`normalizeIntervals()`) and then averaged position-by-position via `calculateNormalizedAverageProfile()`:
 
 ```text
-Example: [100, 200, 300] -> mean = 200 -> [0.5, 1.0, 1.5]
+Attempt ratio example: [100, 200, 300] -> mean = 200 -> [0.5, 1.0, 1.5]
+Enrolled normalized profile[i] = (normAttempt1[i] + normAttempt2[i] + normAttempt3[i]) / 3
 ```
 
-This evaluates your **relative cadence** rather than absolute typing speed, so typing the exact same rhythm consistently faster or slower still achieves a high score.
+During verification, the attempt is normalized independently and scored with the exact same `calculateIntervalScore()` formula. While typing is still incomplete in Normalized Mode, live bars are explicitly labeled **PRELIMINARY (RAW MS)** and `CAPTURED` — never presented as a normalized match until the attempt is complete. Completed comparison charts always follow `evaluation.rhythmMode`.
+
+#### Rhythm Similarity vs. Confidence
+Scores are reported as **Rhythm Similarity** (percentage closeness under the formula below), **not** as statistical identity confidence or a probability that the typist is the enrolled user.
+
+#### Formula Asymmetry Note
+For an expected interval `E = 200 ms`, the selected formula yields:
+
+| Actual (`A`) | `|A - E| / E` | Score |
+| :--- | :--- | :--- |
+| `100 ms` | `0.5` | `50%` |
+| `200 ms` | `0.0` | `100%` |
+| `300 ms` | `0.5` | `50%` |
+| `400 ms` | `1.0` | `0%` |
+| `600 ms` | `2.0` | `0%` (clamped) |
+
+Because errors are scaled by `E` and clamped at `0%`, deviations longer than `2E` saturate at `0%`. It is kept intentionally because it is simple, deterministic, and transparent.
 
 ### 4. Tolerance Behavior
 - Controlled by a native range input (`50%`–`100%`, default `75%`).
@@ -254,16 +271,17 @@ So for that **50%** score (assuming the passphrase matches):
 ## Input Hygiene & Error Handling
 
 - **Clipboard & Drop Blocking:** Prevents `paste`, `drop`, `Ctrl+V`/`Cmd+V`, and `beforeinput` types such as `insertFromPaste`, `insertFromDrop`, and `insertReplacementText` in both modes with visible feedback.
-- **Controlled Editing Policy:** Disables `Delete`, mid-string cursor movement (`ArrowLeft`, `ArrowUp`, `ArrowDown`, `Home`), and composition input so every visible character maps 1:1 to a recorded keystroke timestamp. Full-field selection + `Backspace` clears the attempt cleanly.
+- **Controlled Editing Policy:** Disables `Delete`, mid-string cursor movement (`ArrowLeft`, `ArrowUp`, `ArrowDown`, `Home`), selection replacement (explaining explicitly to use **Clear Input** or **Backspace**), and composition input so every visible character maps 1:1 to a recorded keystroke timestamp. Full-field selection + `Backspace` clears the attempt cleanly.
+- **Supported Character Set:** Ordinary single-key English keyboard characters (`event.key.length === 1`), including letters, digits, spaces, punctuation, and `Shift`-modified uppercase/symbol characters.
 - **Input Attributes:** `autocomplete="off"`, `autocorrect="off"`, `autocapitalize="off"`, `spellcheck="false"`.
-- **Storage Resilience:** Validates profile schema version (`1`), passphrase length, interval count (`passphrase.length - 1`), and finite positive values on load. Corrupted JSON or unavailable `localStorage` surfaces an explicit warning banner instead of failing silently.
+- **Storage Resilience:** Validates profile schema version (`1`), passphrase length, interval count (`passphrase.length - 1`), optional `normalizedIntervals` length/values, and finite positive numbers on load. Corrupted JSON, unavailable `localStorage`, history write failures, or profile deletion failures surface explicit warnings — and failed profile deletions **never** drop the in-memory profile as if deletion succeeded.
 
 ---
 
 ## Limitations
 
-- **Client-side demo only:** Profiles live in `localStorage`, which is user-readable and user-modifiable. This project demonstrates keystroke dynamics concepts and is **not** intended for production identity security.
-- **Composition / IME input:** Complex IME composition events are intentionally blocked to preserve exact per-character `performance.now()` timing.
+- **Client-side demo only:** Profiles (including the plaintext passphrase and averaged intervals) live in `localStorage`, which is unencrypted, user-readable, and user-modifiable via browser developer tools. This project demonstrates keystroke dynamics concepts and is **not** production-grade identity security.
+- **Composition / IME input:** Complex IME composition events and multi-code-unit Unicode inputs are intentionally blocked to preserve exact per-character `performance.now()` timing.
 
 ---
 

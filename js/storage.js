@@ -42,6 +42,14 @@ export function validateProfileSchema(candidate) {
     return false;
   }
 
+  // Optional normalized profile created by averaging independently normalized attempts
+  if (candidate.profile.normalizedIntervals !== undefined) {
+    const normIntervals = candidate.profile.normalizedIntervals;
+    if (!isValidIntervalArray(normIntervals) || normIntervals.length !== intervals.length) {
+      return false;
+    }
+  }
+
   if (
     !candidate.metadata ||
     typeof candidate.metadata !== "object" ||

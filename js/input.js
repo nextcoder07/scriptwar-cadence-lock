@@ -213,7 +213,10 @@ export function attachInputController({
 
       if (hasPartialSelectionOrMidCaret()) {
         moveCaretToEnd();
-        onHygieneAlert("CURSOR MOVED TO END — selection replacement is disabled to keep timing synced.", "info");
+        onHygieneAlert(
+          "REPLACEMENT DISABLED — use Clear Input (or Backspace) to start over; character appended at end.",
+          "error"
+        );
       }
 
       const result = appendCharacterRecord(attempt, event.key, captureTimestamp());
