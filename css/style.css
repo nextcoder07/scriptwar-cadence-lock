@@ -974,8 +974,8 @@ code {
   background: linear-gradient(
     to right,
     var(--blue) 0%,
-    var(--blue) var(--slider-fill, 50%),
-    var(--surface-muted) var(--slider-fill, 50%),
+    var(--blue) var(--slider-fill, 66.67%),
+    var(--surface-muted) var(--slider-fill, 66.67%),
     var(--surface-muted) 100%
   );
   cursor: pointer;

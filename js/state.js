@@ -4,7 +4,7 @@
  */
 
 export const DEFAULT_TOLERANCE = 75;
-export const MIN_TOLERANCE = 50;
+export const MIN_TOLERANCE = 25;
 export const MAX_TOLERANCE = 100;
 export const MAX_HISTORY_ITEMS = 5;
 export const REQUIRED_ENROLLMENT_ATTEMPTS = 3;

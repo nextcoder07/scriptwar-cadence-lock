@@ -15,7 +15,7 @@ A pure Vanilla HTML5, CSS3, and ES6+ JavaScript keystroke dynamics authenticator
 - **3-Step Passphrase Enrollment** — Type any custom passphrase (2+ characters) 3 consecutive times; computes the arithmetic mean of each inter-key interval and saves a versioned profile in `localStorage`.
 - **Controlled Keystroke Capture Engine** — Uses `performance.now()` (never `Date.now()`), stores each `{ char, time }` record together as a single source of truth, ignores `event.repeat`, handles `Shift` modifiers cleanly, pops records on `Backspace`, and blocks paste / drag-and-drop / mid-string edits.
 - **Deterministic Similarity Scoring** — Independent of the tolerance slider; evaluates each interval using `max(0, (1 - |A - E| / E) * 100)` and averages across all intervals with no intermediate rounding.
-- **Live Tolerance Threshold Slider (50%–100%)** — Adjusts the required minimum similarity to unlock and live re-evaluates completed verification results without altering the enrolled profile or scoring formula.
+- **Live Tolerance Threshold Slider (25%–100%)** — Adjusts the required minimum similarity to unlock and live re-evaluates completed verification results without altering the enrolled profile or scoring formula.
 - **Live Cadence Visualization** — Real-time expected vs. actual timing bars with transition labels, millisecond deltas, consistent scale, and accessible text badges (`MATCH`, `DRIFT`, `MISMATCH`, `CAPTURED`, `PENDING`).
 - **Dual Rhythm Modes (Optional / Experimental)** — Switch between **Strict Millisecond Mode** (raw ms gaps) and **Normalized Rhythm Mode** (each enrollment attempt is normalized independently via `gap ÷ mean` and averaged position-by-position).
 - **Attempt History Audit Log (Optional)** — Persists the last 5 verification attempts (timestamp, similarity, threshold, mode, outcome) without ever storing passphrases or raw timestamps.
@@ -130,7 +130,7 @@ For an expected interval `E = 200 ms`, the selected formula yields:
 Because errors are scaled by `E` and clamped at `0%`, deviations longer than `2E` saturate at `0%`. It is kept intentionally because it is simple, deterministic, and transparent.
 
 ### 4. Tolerance Behavior
-- Controlled by a native range input (`50%`–`100%`, default `75%`).
+- Controlled by a native range input (`25%`–`100%`, default `75%`, step `1%`).
 - Represents **only** the minimum required overall similarity threshold to grant access.
 - Adjusting the slider never modifies the enrolled profile or the similarity score formula; it immediately re-evaluates the latest completed verification attempt so you can observe the pass/fail boundary live.
 
@@ -246,7 +246,7 @@ Plugging in **saved gap `expected = 200` ms** and **typed gap `actual = 300` ms*
 For a multi-character passphrase, `calculateSimilarity()` takes the arithmetic mean of all individual interval scores (rounded only when formatted for display in `ui.js`).
 
 **What changes when you drag the tolerance slider?**  
-Nothing inside `calculateIntervalScore()` or `calculateSimilarity()` changes — the slider does **not** take part in the similarity calculation and never modifies the enrolled profile. Instead, `toleranceSlider`'s `input` listener in `js/app.js` updates `state.tolerance` (50%–100%) and calls `reevaluateLastVerification()`, which passes the unchanged similarity into `authenticate()`:
+Nothing inside `calculateIntervalScore()` or `calculateSimilarity()` changes — the slider does **not** take part in the similarity calculation and never modifies the enrolled profile. Instead, `toleranceSlider`'s `input` listener in `js/app.js` updates `state.tolerance` (25%–100%) and calls `reevaluateLastVerification()`, which passes the unchanged similarity into `authenticate()`:
 
 ```js
 // js/scoring.js
