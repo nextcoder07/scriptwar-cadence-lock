@@ -366,7 +366,7 @@ Then open **`http://127.0.0.1:4173`** in any modern browser.
 
 > *"If I type 5 letters, hit Backspace twice, and then hold Shift for a capital letter, how does your keydown handler keep the timestamps synced with the actual text? Show me where you handle that in your code."*
 
-**Direct answer:** Both the character and its `performance.now()` timestamp are stored together in a single `attempt.keystrokes` array of `{ char, time }` objects, with `text` and `intervals` always derived from it via `syncAttemptFromKeystrokes()`. Pressing `Backspace` pops the last `{ char, time }` pair (dropping 5→3), holding `Shift` is skipped by the modifier guard and `event.repeat` check, and typing the capital letter pushes one new `{ char, time }` pair — keeping 4 characters, 4 timestamps, and 3 intervals perfectly synced.
+Both the character and its `performance.now()` timestamp are stored together in a single `attempt.keystrokes` array of `{ char, time }` objects, with `text` and `intervals` always derived from it via `syncAttemptFromKeystrokes()`. Pressing `Backspace` pops the last `{ char, time }` pair (dropping 5→3), holding `Shift` is skipped by the modifier guard and `event.repeat` check, and typing the capital letter pushes one new `{ char, time }` pair — keeping 4 characters, 4 timestamps, and 3 intervals perfectly synced.
 
 **Explanation**
 
@@ -448,7 +448,7 @@ export function removeLastCharacterRecord(attempt) {
 
 > *"Open your scoring function. If the saved gap between two keys is 200ms and I type it in 300ms, what exact score does your code give me, and what changes when I drag the tolerance slider?"*
 
-**Direct answer:** `calculateIntervalScore(200, 300)` returns exactly **`50%`** (`max(0, (1 - |300 - 200| / 200) * 100)`). Dragging the tolerance slider (`25%–100%`, default `75%`) never changes that score or the stored profile — it only updates `state.tolerance` and re-runs `similarity >= tolerance` inside `authenticate()` (granted at `25%–50%`, denied at `51%–100%`).
+`calculateIntervalScore(200, 300)` returns exactly **`50%`** (`max(0, (1 - |300 - 200| / 200) * 100)`). Dragging the tolerance slider (`25%–100%`, default `75%`) never changes that score or the stored profile — it only updates `state.tolerance` and re-runs `similarity >= tolerance` inside `authenticate()` (granted at `25%–50%`, denied at `51%–100%`).
 
 **Result**
 
